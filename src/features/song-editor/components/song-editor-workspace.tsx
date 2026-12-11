@@ -1677,7 +1677,7 @@ export function SongEditorWorkspace({
           </PanelShell>
         </div>
 
-        <aside className="space-y-6 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto">
+        <aside className="min-w-0 space-y-6 wrap-anywhere 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto">
           <TheoryPanel
             key={activeSection.id}
             song={song}

@@ -99,7 +99,7 @@ export function TheoryPanel({
           setSuggestionError(
             error instanceof Error
               ? error.message
-              : "Unable to load next-step suggestions.",
+              : "Unable to load suggestions.",
           );
         })
         .finally(() => {
@@ -123,33 +123,28 @@ export function TheoryPanel({
 
   return (
     <PanelShell
-      title={`${sectionLabel} harmonic cues`}
-      bodyClassName="space-y-5"
+      title={`Theory · section ${sectionLabel}`}
+      bodyClassName="space-y-4"
     >
-      <div className="rounded-[1.35rem] border border-highlight/70 bg-background/55 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-            Selected Chord
-          </p>
-        </div>
-
-        {selectedChord ? (
-          <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+      {selectedChord ? (
+        <div className="rounded-[1.35rem] border border-highlight bg-background p-4">
+          <p className="text-xs font-semibold text-muted">Selected chord</p>
+          <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xl font-semibold text-foreground">
                 {selectedChord.chordName}
               </p>
               <p className="mt-1 text-sm text-muted">
-                Notes: {selectedChord.notes.join(" • ")}
+                {selectedChord.notes.join(" • ")}
               </p>
             </div>
 
             <span
               className={cn(
-                "rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]",
+                "rounded-full px-3 py-1 text-xs font-semibold",
                 getChordSourceKind(selectedChord.parentMode, masterMode) ===
                   "diatonic"
-                  ? "border border-highlight/80 bg-surface text-foreground/72"
+                  ? "border border-highlight bg-surface text-muted"
                   : getChordSourceKind(selectedChord.parentMode, masterMode) ===
                       "secondaryDominant"
                     ? "border border-sky-500/25 bg-sky-500/10 text-sky-950 dark:text-sky-100"
@@ -159,40 +154,36 @@ export function TheoryPanel({
               {formatChordSourceLabel(selectedChord.parentMode, masterMode)}
             </span>
           </div>
-        ) : (
-          <p className="mt-3 text-sm leading-6 text-muted">
-            Select a chord to see its notes and context.
-          </p>
-        )}
-      </div>
+        </div>
+      ) : null}
 
-      <div className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-          Chord Suggestions
-        </p>
+      <div className="space-y-2">
         {isLoadingSuggestions ? (
-          <div className="rounded-[1.3rem] border border-highlight/70 bg-background/55 p-4">
-            <p className="text-sm leading-6 text-muted">
-              Loading next-step suggestions...
-            </p>
-          </div>
+          <p role="status" className="text-sm text-muted">
+            Loading suggestions…
+          </p>
         ) : suggestionError ? (
-          <div className="rounded-[1.3rem] border border-rose-500/25 bg-rose-500/10 p-4 text-rose-900 dark:text-rose-100">
-            <p className="text-sm leading-6">{suggestionError}</p>
-          </div>
-        ) : theory.suggestedChords.length > 0 ? (
+          <p
+            role="alert"
+            className="rounded-[1.3rem] border border-rose-500/25 bg-rose-500/10 p-4 text-sm leading-6 text-rose-900 dark:text-rose-100"
+          >
+            {suggestionError}
+          </p>
+        ) : activeSuggestion ? (
           <>
+            <p className="text-xs font-semibold text-muted">Chord suggestions</p>
             <div className="flex flex-wrap gap-2">
               {theory.suggestedChords.map((suggestion) => (
                 <button
                   key={suggestion.id}
                   type="button"
+                  aria-pressed={activeSuggestion.id === suggestion.id}
                   onClick={() => setActiveSuggestionId(suggestion.id)}
                   className={cn(
-                    "rounded-full border px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
-                    activeSuggestionId === suggestion.id
+                    "rounded-full border px-3 py-2 text-sm font-semibold underline-offset-4 transition focus:outline-none focus:ring-4 focus:ring-accent/15 aria-pressed:underline",
+                    activeSuggestion.id === suggestion.id
                       ? suggestionToneClassName[suggestion.tension]
-                      : "border-highlight/80 bg-surface text-foreground/72 hover:border-accent/25 hover:text-foreground",
+                      : "border-highlight bg-surface text-muted hover:border-accent/25 hover:text-foreground",
                   )}
                 >
                   {suggestion.chordName}
@@ -200,68 +191,45 @@ export function TheoryPanel({
               ))}
             </div>
 
-            {activeSuggestion ? (
-              <div
-                className={cn(
-                  "rounded-[1.3rem] border p-4",
-                  suggestionToneClassName[activeSuggestion.tension],
-                )}
-              >
-                <p className="text-sm font-semibold">
-                  {activeSuggestion.chordName}
-                </p>
-                <p className="mt-2 text-sm leading-6">
-                  {activeSuggestion.reason}
-                </p>
-              </div>
-            ) : null}
+            <p
+              className={cn(
+                "rounded-[1.3rem] border p-4 text-sm leading-6",
+                suggestionToneClassName[activeSuggestion.tension],
+              )}
+            >
+              {activeSuggestion.reason}
+            </p>
           </>
         ) : (
-          <div className="rounded-[1.3rem] border border-highlight/70 bg-background/55 p-4">
-            <p className="text-sm leading-6 text-muted">
-              Add chords to surface suggestions.
-            </p>
-          </div>
+          <p className="text-sm text-muted">
+            {selectedChord
+              ? "No chord suggestions yet."
+              : "Add a chord for suggestions."}
+          </p>
         )}
       </div>
 
-      <div className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-          Melody Suggestions
-        </p>
-        {theory.melodyPrompt ? (
-          <div className="rounded-[1.2rem] border border-highlight/70 bg-background/55 p-4">
-            <p className="text-sm leading-6 text-muted">
-              {theory.melodyPrompt}
-            </p>
-          </div>
-        ) : (
-          <div className="rounded-[1.2rem] border border-highlight/70 bg-background/55 p-4">
-            <p className="text-sm leading-6 text-muted">
-              Add melody notes to surface suggestions.
-            </p>
-          </div>
-        )}
-      </div>
+      {theory.melodyPrompt ? (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-muted">Melody</p>
+          <p className="rounded-[1.2rem] border border-highlight bg-background p-4 text-sm leading-6 text-muted">
+            {theory.melodyPrompt}
+          </p>
+        </div>
+      ) : null}
 
       {theory.rhythmicPrompt ? (
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-            Rhythm Suggestions
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-muted">Rhythm</p>
+          <p className="rounded-[1.2rem] border border-highlight bg-background p-4 text-sm leading-6 text-muted">
+            {theory.rhythmicPrompt}
           </p>
-          <div className="rounded-[1.2rem] border border-highlight/70 bg-background/55 p-4">
-            <p className="text-sm leading-6 text-muted">
-              {theory.rhythmicPrompt}
-            </p>
-          </div>
         </div>
       ) : null}
 
       {theory.interchangeInsight ? (
         <div className="rounded-[1.2rem] border border-amber-500/25 bg-amber-500/10 p-4 text-amber-950 dark:text-amber-100">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em]">
-            Modal Interchange
-          </p>
+          <p className="text-xs font-semibold">Modal interchange</p>
           <p className="mt-2 text-sm leading-6">{theory.interchangeInsight}</p>
         </div>
       ) : null}
