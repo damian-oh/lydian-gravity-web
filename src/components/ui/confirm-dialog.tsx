@@ -50,16 +50,11 @@ export function ConfirmDialog({
   return (
     <dialog
       ref={dialogRef}
-      // Esc raises "cancel" then "close"; both funnel to onCancel so the
-      // controlling component's `open` state stays in sync with the DOM.
+      // React owns the open state. A queued close event from the previous
+      // prompt can arrive after a new navigation has opened this dialog.
       onCancel={(event) => {
         event.preventDefault();
         onCancel();
-      }}
-      onClose={() => {
-        if (open) {
-          onCancel();
-        }
       }}
       className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-[1.75rem] border border-highlight/80 bg-surface p-6 text-foreground shadow-[0_36px_90px_-50px_rgba(15,23,42,0.6)] backdrop:bg-slate-950/45 backdrop:backdrop-blur-sm"
     >

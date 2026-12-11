@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  useEffect,
   useLayoutEffect,
   useState,
-  type MouseEvent,
   type ReactNode,
 } from "react";
 
 import {
   AppShellNavigationContext,
-  type AppShellNavigationGuard,
+  createGuardedNavigation,
+  type LeavePrompt,
 } from "@/components/layout/app-shell-navigation";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/features/auth/providers/auth-provider";
@@ -83,7 +84,7 @@ function NavigationLink({
   pill?: boolean;
   onNavigateAttempt: (href: string) => boolean;
 }>) {
-  function handleClick(event: MouseEvent<HTMLAnchorElement>) {
+  function handleNavigate(event: { preventDefault: () => void }) {
     if (!onNavigateAttempt(href)) {
       event.preventDefault();
     }
@@ -94,7 +95,7 @@ function NavigationLink({
       <Link
         href={href}
         scroll={false}
-        onClick={handleClick}
+        onNavigate={handleNavigate}
         className={cn(
           "inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold tracking-[0.08em] transition focus:outline-none focus:ring-4 focus:ring-accent/20",
           active
@@ -111,7 +112,7 @@ function NavigationLink({
     <Link
       href={href}
       scroll={false}
-      onClick={handleClick}
+      onNavigate={handleNavigate}
       className={cn(
         "rounded-[1.35rem] border px-4 py-3 transition focus:outline-none focus:ring-4 focus:ring-accent/20",
         active
@@ -132,15 +133,8 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { logout, user } = useAuth();
-  const [navigationGuard, setNavigationGuard] =
-    useState<AppShellNavigationGuard | null>(null);
-  // Set when a guarded navigation is intercepted: the dialog confirms before
-  // running `proceed`. Links preventDefault on the false return, so the
-  // deferred action re-navigates via the router instead.
-  const [pendingLeave, setPendingLeave] = useState<{
-    message: string;
-    proceed: () => void;
-  } | null>(null);
+  const [pendingLeave, setPendingLeave] = useState<LeavePrompt | null>(null);
+  const [navigation] = useState(() => createGuardedNavigation(setPendingLeave));
 
   // Keyed off the account, not the deployment: a demo build still lets people
   // sign in normally, and a registered account should see its own address.
@@ -150,16 +144,10 @@ export function AppShell({ children }: AppShellProps) {
   const logoutLabel = isDemoUser ? "Exit demo" : "Logout";
 
   function confirmNavigation(href: string) {
-    if (!navigationGuard || normalizePath(href) === normalizePath(pathname)) {
-      return true;
-    }
-
-    setPendingLeave({
-      message: navigationGuard.message,
-      proceed: () => router.push(href),
-    });
-
-    return false;
+    return (
+      normalizePath(href) === normalizePath(pathname) ||
+      navigation.canLeave(() => router.push(href))
+    );
   }
 
   function handleLogout() {
@@ -168,13 +156,10 @@ export function AppShell({ children }: AppShellProps) {
       router.replace("/login");
     };
 
-    if (navigationGuard) {
-      setPendingLeave({ message: navigationGuard.message, proceed: leave });
-      return;
-    }
-
-    leave();
+    if (navigation.canLeave(leave)) leave();
   }
+
+  useEffect(() => () => navigation.setNavigationGuard(null), [navigation]);
 
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -192,7 +177,7 @@ export function AppShell({ children }: AppShellProps) {
     <AppShellNavigationContext.Provider
       value={{
         confirmNavigation,
-        setNavigationGuard,
+        setNavigationGuard: navigation.setNavigationGuard,
       }}
     >
       <ConfirmDialog
@@ -202,11 +187,8 @@ export function AppShell({ children }: AppShellProps) {
         message={pendingLeave?.message ?? ""}
         confirmLabel="Leave"
         cancelLabel="Stay"
-        onConfirm={() => {
-          pendingLeave?.proceed();
-          setPendingLeave(null);
-        }}
-        onCancel={() => setPendingLeave(null)}
+        onConfirm={() => pendingLeave?.proceed()}
+        onCancel={navigation.dismiss}
       />
 
       {/* overflow-clip (not -hidden) keeps the decorative orbs clipped without
@@ -225,7 +207,7 @@ export function AppShell({ children }: AppShellProps) {
                 <div className="max-w-3xl space-y-3">
                   <Link
                     href={logoHref}
-                    onClick={(event) => {
+                    onNavigate={(event) => {
                       if (!confirmNavigation(logoHref)) {
                         event.preventDefault();
                       }
@@ -281,7 +263,7 @@ export function AppShell({ children }: AppShellProps) {
                 <div className="space-y-1">
                   <Link
                     href={logoHref}
-                    onClick={(event) => {
+                    onNavigate={(event) => {
                       if (!confirmNavigation(logoHref)) {
                         event.preventDefault();
                       }

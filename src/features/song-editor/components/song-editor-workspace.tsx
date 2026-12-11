@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { PanelShell } from "@/components/ui/panel-shell";
 import { TransportBar } from "@/features/audio-preview/components/transport-bar";
@@ -740,33 +740,12 @@ export function SongEditorWorkspace({
   const [saveError, setSaveError] = useState<string | null>(null);
   const { setNavigationGuard } = useAppShellNavigation();
 
-  useEffect(() => {
-    setNavigationGuard(
-      dirty
-        ? {
-            message:
-              "Leave this editor and discard unsaved arrangement changes?",
-          }
-        : null,
-    );
-
-    // The in-app guard can't intercept refresh/close; browsers only honor a
-    // beforeunload prompt, and only with their own generic wording.
-    function handleBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      // Legacy prompt trigger; Safari and older Chromium ignore
-      // preventDefault alone.
-      event.returnValue = "";
-    }
-
-    if (dirty) {
-      window.addEventListener("beforeunload", handleBeforeUnload);
-    }
-
-    return () => {
-      setNavigationGuard(null);
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
+  useLayoutEffect(() => {
+    if (!dirty) return;
+    setNavigationGuard({
+      message: "Leave this editor and discard unsaved arrangement changes?",
+    });
+    return () => setNavigationGuard(null);
   }, [dirty, setNavigationGuard]);
 
   useEffect(() => {
