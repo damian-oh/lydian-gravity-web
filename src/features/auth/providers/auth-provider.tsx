@@ -88,6 +88,8 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     const signal = beginRequest();
     const storedToken = getStoredAuthToken();
     if (!storedToken) {
+      setToken(null);
+      setUser(null);
       setStatus("anonymous");
       return;
     }

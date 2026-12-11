@@ -88,6 +88,37 @@ describe("arrangement draft recovery", () => {
     }
   });
 
+  it("prefers another document's persisted replacement or removal to its cached copy", () => {
+    const base = arrangementBaseline(demoSong);
+    writeArrangementDraft(key, base, edited);
+    const changed = edited.map((section) => ({ ...section, totalBeats: 64 }));
+    entries.set(key, JSON.stringify({ base, sections: changed }));
+    expect(readArrangementDraft(demoSong)?.sections[0].totalBeats).toBe(64);
+    entries.delete(key);
+    expect(readArrangementDraft(demoSong)).toBeNull();
+  });
+
+  it("retains a failed write or removal locally until the durable value changes", () => {
+    const base = arrangementBaseline(demoSong);
+    const changed = edited.map((section) => ({ ...section, totalBeats: 64 }));
+    writeArrangementDraft(key, base, edited);
+    vi.spyOn(window.sessionStorage, "setItem").mockImplementation(() => {
+      throw new Error("quota exceeded");
+    });
+    writeArrangementDraft(key, base, changed);
+    expect(readArrangementDraft(demoSong)?.sections[0].totalBeats).toBe(64);
+    entries.delete(key);
+    expect(readArrangementDraft(demoSong)).toBeNull();
+    entries.set(key, JSON.stringify({ base, sections: edited }));
+    vi.spyOn(window.sessionStorage, "removeItem").mockImplementation(() => {
+      throw new Error("storage denied");
+    });
+    clearArrangementDraft(key);
+    expect(readArrangementDraft(demoSong)).toBeNull();
+    entries.set(key, JSON.stringify({ base, sections: changed }));
+    expect(readArrangementDraft(demoSong)?.sections[0].totalBeats).toBe(64);
+  });
+
   it("retains an uncertain revert until verification observes the submitted content", () => {
     const id = beginArrangementSave(demoSong, edited);
     writeArrangementDraft(
@@ -162,6 +193,20 @@ describe("arrangement draft recovery", () => {
     expect(verified?.sections[0].totalBeats).toBe(64);
     expect(verified?.pending).toBeNull();
     expect(verified?.conflict).toBe(false);
+  });
+
+  it("ignores an acknowledgement after another document explicitly discarded the operation", () => {
+    const first = beginArrangementSave(demoSong, edited);
+    entries.delete(key);
+    expect(
+      acknowledgeArrangementSave(
+        demoSong,
+        edited,
+        { ...demoSong, sections: edited },
+        first,
+      ),
+    ).toBe(false);
+    expect(readArrangementDraft(demoSong)).toBeNull();
   });
 
   it("isolates a new song using the same database ID", () => {

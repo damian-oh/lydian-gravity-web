@@ -75,8 +75,10 @@ function isStoredSection(section: unknown): section is StoredSection {
   );
 }
 
-// Keep edits available within this document if session storage is unavailable.
-const memoryDrafts = new Map<string, string>();
+// If a write fails, remember which durable value it supersedes. A restored
+// document must yield to a newer write or removal from another history entry.
+type StorageCopy = { local: string | null; supersedes?: string | null };
+const storageCopies = new Map<string, StorageCopy>();
 
 // The arrangement PUT can regenerate every database ID. Match editable fields
 // in a fixed order to recognize a save completed during a full-page reload.
@@ -113,17 +115,40 @@ export function sameArrangementContent(
 }
 
 function readStorage(key: string) {
-  return memoryDrafts.get(key) ?? window.sessionStorage.getItem(key);
+  const copy = storageCopies.get(key);
+  try {
+    const current = window.sessionStorage.getItem(key);
+    if (copy?.supersedes === current) return copy.local;
+    if (current === null) storageCopies.delete(key);
+    else storageCopies.set(key, { local: current });
+    return current;
+  } catch {
+    return copy?.local ?? null;
+  }
 }
 
 function writeStorage(key: string, value: string | null) {
-  if (value === null) memoryDrafts.delete(key);
-  else memoryDrafts.set(key, value);
   try {
-    if (value === null) window.sessionStorage.removeItem(key);
-    else window.sessionStorage.setItem(key, value);
+    if (value === null) {
+      window.sessionStorage.removeItem(key);
+      storageCopies.delete(key);
+    } else {
+      window.sessionStorage.setItem(key, value);
+      storageCopies.set(key, { local: value });
+    }
     return true;
   } catch {
+    const previous = storageCopies.get(key);
+    let supersedes =
+      previous?.supersedes !== undefined
+        ? previous.supersedes
+        : (previous?.local ?? null);
+    try {
+      supersedes = window.sessionStorage.getItem(key);
+    } catch {
+      // Storage access can fail for reads as well as writes.
+    }
+    storageCopies.set(key, { local: value, supersedes });
     return false;
   }
 }

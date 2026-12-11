@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { PanelShell } from "@/components/ui/panel-shell";
+import { getStoredAuthToken } from "@/features/auth/lib/auth-token";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import {
   arrangementDraftKey,
@@ -21,10 +23,37 @@ import { SongEditorWorkspace } from "./song-editor-workspace";
 const pendingSaves = new Map<string, ReturnType<typeof saveArrangement>>();
 
 export function SongEditorLoader({ songId }: Readonly<{ songId: string }>) {
-  const { token, user } = useAuth();
+  const { token, user, refreshCurrentUser } = useAuth();
   const accountSongKey = `${user?.id}:${songId}`;
-  const [visit, setVisit] = useState(0);
-  const reopen = useCallback(() => setVisit((last) => last + 1), []);
+  const [visit, setVisit] = useState<number | null>(0);
+  const reopen = useCallback(() => setVisit((last) => (last ?? 0) + 1), []);
+  useLayoutEffect(() => {
+    function pageHidden(event: PageTransitionEvent) {
+      // A cached document can outlive edits and discards in other history
+      // entries. Detach its workspace before it freezes with stale state.
+      if (event.persisted) flushSync(() => setVisit(null));
+    }
+    function pageShown(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      if (getStoredAuthToken() !== token) {
+        // The newer document may have signed out or switched accounts.
+        // The authenticated shell opens a fresh editor after the profile check.
+        flushSync(() => {
+          void refreshCurrentUser();
+        });
+      } else {
+        flushSync(reopen);
+      }
+    }
+    window.addEventListener("pagehide", pageHidden);
+    window.addEventListener("pageshow", pageShown);
+    return () => {
+      window.removeEventListener("pagehide", pageHidden);
+      window.removeEventListener("pageshow", pageShown);
+    };
+  }, [refreshCurrentUser, reopen, token]);
+
+  if (visit === null) return null;
   return (
     <EditorForSong
       key={`${accountSongKey}:${visit}`}
