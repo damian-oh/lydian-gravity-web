@@ -224,7 +224,6 @@ export function LibraryDashboard() {
       </header>
 
       <PanelShell
-        eyebrow="Library Overview"
         title={
           status === "ready" && songs.length > 0
             ? `${songs.length} saved sketch${songs.length === 1 ? "" : "es"}`

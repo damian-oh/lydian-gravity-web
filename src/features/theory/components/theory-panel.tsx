@@ -123,7 +123,6 @@ export function TheoryPanel({
 
   return (
     <PanelShell
-      eyebrow="Theory Panel"
       title={`${sectionLabel} harmonic cues`}
       bodyClassName="space-y-5"
     >

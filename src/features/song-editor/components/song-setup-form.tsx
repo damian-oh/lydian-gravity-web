@@ -145,7 +145,6 @@ export function SongSetupForm() {
   return (
     <div>
       <PanelShell
-        eyebrow="Song Sketch Setup"
         title="Set the tonal identity first"
         bodyClassName="space-y-5"
       >

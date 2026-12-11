@@ -142,7 +142,6 @@ function EditorForSong({
   if (status === "loading") {
     return (
       <PanelShell
-        eyebrow="Loading Song"
         title="Opening editor"
         description="Loading your sketch…"
         bodyClassName="text-sm font-semibold text-muted"
@@ -155,7 +154,6 @@ function EditorForSong({
   if (status === "error" || !song || !token) {
     return (
       <PanelShell
-        eyebrow="Song Error"
         title="Unable to open this sketch"
         description={error ?? "Head back to the library and try again."}
         bodyClassName="space-y-4"
@@ -174,7 +172,6 @@ function EditorForSong({
   if (draft?.conflict) {
     return (
       <PanelShell
-        eyebrow="Unsaved changes"
         title={song.title}
         description="This sketch changed after your local edits. Choose the arrangement to open."
         bodyClassName="flex flex-wrap gap-3"

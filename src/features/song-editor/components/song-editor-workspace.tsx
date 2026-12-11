@@ -1336,7 +1336,6 @@ export function SongEditorWorkspace({
       )}
 
       <PanelShell
-        eyebrow="Structure Builder"
         title="Define the section flow"
         description="Set the order and bar count of each section."
         bodyClassName="space-y-4"
@@ -1508,7 +1507,6 @@ export function SongEditorWorkspace({
       </PanelShell>
 
       <PanelShell
-        eyebrow="Section Map"
         title="Song structure"
         bodyClassName="space-y-5"
       >
@@ -1590,7 +1588,6 @@ export function SongEditorWorkspace({
           </div>
 
           <PanelShell
-            eyebrow="Harmony Lane"
             title="Chord progression"
             className={cn(
               mobileView === "progression" ? "block" : "hidden",
@@ -1742,7 +1739,6 @@ export function SongEditorWorkspace({
           </PanelShell>
 
           <PanelShell
-            eyebrow="Melody Lane"
             title="Melodic note sketch"
             className={cn(
               mobileView === "melody" ? "block" : "hidden",
