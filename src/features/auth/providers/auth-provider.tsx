@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -16,6 +17,7 @@ import {
   requestAccessToken,
   requestDemoSession,
   type AuthCredentials,
+  type AuthToken,
   type AuthUser,
 } from "@/features/auth/lib/auth-api";
 import {
@@ -53,7 +55,17 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
 
+  const authRequest = useRef<AbortController | null>(null);
+
+  const beginRequest = useCallback(() => {
+    authRequest.current?.abort();
+    const controller = new AbortController();
+    authRequest.current = controller;
+    return controller.signal;
+  }, []);
+
   const logout = useCallback(() => {
+    authRequest.current?.abort();
     clearStoredAuthToken();
     markSignedOut();
     setToken(null);
@@ -61,98 +73,80 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     setStatus("anonymous");
   }, []);
 
-  const loadCurrentUser = useCallback(async (activeToken: string) => {
-    const currentUser = await getCurrentUser(activeToken);
-
-    setToken(activeToken);
-    setUser(currentUser);
-    setStatus("authenticated");
-  }, []);
-
-  const startDemoSession = useCallback(async () => {
-    const previousStatus = status;
-
-    setStatus("loading");
-
-    try {
-      const authToken = await requestDemoSession();
-
-      storeAuthToken(authToken.access_token);
-      clearSignedOutMark();
-      await loadCurrentUser(authToken.access_token);
-
-      return { ok: true } as const;
-    } catch (error) {
-      // Restore what this interrupted. The request never touched the stored
-      // token, so a failure must not clear one that was already there.
-      setStatus(previousStatus === "loading" ? "anonymous" : previousStatus);
-
-      return {
-        ok: false,
-        message: formatAuthError(error),
-      } as const;
-    }
-  }, [loadCurrentUser, status]);
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      const storedToken = getStoredAuthToken();
-
-      if (!storedToken) {
-        setStatus("anonymous");
-
-        return;
-      }
-
-      void loadCurrentUser(storedToken).catch(logout);
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [loadCurrentUser, logout]);
-
-  useEffect(() => {
-    setUnauthorizedHandler(logout);
-
-    return () => {
-      setUnauthorizedHandler(null);
-    };
-  }, [logout]);
-
-  const login = useCallback(
-    async (credentials: AuthCredentials) => {
-      try {
-        const authToken = await requestAccessToken(credentials);
-
-        storeAuthToken(authToken.access_token);
-        clearSignedOutMark();
-        await loadCurrentUser(authToken.access_token);
-
-        return { ok: true } as const;
-      } catch (error) {
-        // A failed attempt must not tear down a session that already exists
-        // (e.g. a signed-in user retyping a password on /login). Clearing
-        // happens only through logout or the 401 handler.
-        return {
-          ok: false,
-          message: formatAuthError(error),
-        } as const;
-      }
+  const loadCurrentUser = useCallback(
+    async (activeToken: string, signal: AbortSignal) => {
+      const currentUser = await getCurrentUser(activeToken, signal);
+      signal.throwIfAborted();
+      setToken(activeToken);
+      setUser(currentUser);
+      setStatus("authenticated");
     },
-    [loadCurrentUser],
+    [],
   );
 
   const refreshCurrentUser = useCallback(async () => {
-    const activeToken = token ?? getStoredAuthToken();
-
-    if (!activeToken) {
-      logout();
+    const signal = beginRequest();
+    const storedToken = getStoredAuthToken();
+    if (!storedToken) {
+      setStatus("anonymous");
       return;
     }
 
-    await loadCurrentUser(activeToken);
-  }, [loadCurrentUser, logout, token]);
+    setStatus("loading");
+    try {
+      await loadCurrentUser(storedToken, signal);
+    } catch {
+      if (!signal.aborted) logout();
+    }
+  }, [beginRequest, loadCurrentUser, logout]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      if (!authRequest.current) void refreshCurrentUser();
+    }, 0);
+    return () => {
+      window.clearTimeout(timeoutId);
+      authRequest.current?.abort();
+      authRequest.current = null;
+    };
+  }, [refreshCurrentUser]);
+
+  useEffect(() => {
+    setUnauthorizedHandler((rejectedToken) => {
+      if (rejectedToken === getStoredAuthToken()) logout();
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [logout]);
+
+  const authenticate = useCallback(
+    async (requestToken: (signal: AbortSignal) => Promise<AuthToken>) => {
+      const signal = beginRequest();
+      setStatus("loading");
+      try {
+        const authToken = await requestToken(signal);
+        signal.throwIfAborted();
+        storeAuthToken(authToken.access_token);
+        clearSignedOutMark();
+        await loadCurrentUser(authToken.access_token, signal);
+        return { ok: true } as const;
+      } catch (error) {
+        // A failed login can interrupt the initial check of an older session.
+        if (!signal.aborted) void refreshCurrentUser();
+        return { ok: false, message: formatAuthError(error) } as const;
+      }
+    },
+    [beginRequest, loadCurrentUser, refreshCurrentUser],
+  );
+
+  const login = useCallback(
+    (credentials: AuthCredentials) =>
+      authenticate((signal) => requestAccessToken(credentials, signal)),
+    [authenticate],
+  );
+  const startDemoSession = useCallback(
+    () => authenticate(requestDemoSession),
+    [authenticate],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -164,15 +158,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       logout,
       refreshCurrentUser,
     }),
-    [
-      login,
-      logout,
-      refreshCurrentUser,
-      startDemoSession,
-      status,
-      token,
-      user,
-    ],
+    [login, logout, refreshCurrentUser, startDemoSession, status, token, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

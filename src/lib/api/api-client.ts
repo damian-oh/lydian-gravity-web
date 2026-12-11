@@ -18,9 +18,10 @@ type ApiFetchOptions = Omit<RequestInit, "headers"> & {
 // Called when a token-authenticated request comes back 401 (expired or revoked
 // session). The auth provider registers its logout here so any screen's fetch
 // tears the stale session down instead of leaving the app wedged.
-let onUnauthorized: (() => void) | null = null;
+type UnauthorizedHandler = (token: string) => void;
+let onUnauthorized: UnauthorizedHandler | null = null;
 
-export function setUnauthorizedHandler(handler: (() => void) | null) {
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null) {
   onUnauthorized = handler;
 }
 
@@ -82,12 +83,13 @@ export async function apiFetch<T>(
       headers: requestHeaders,
     });
     const body = await parseResponseBody(response);
+    init.signal?.throwIfAborted();
 
     if (!response.ok) {
       if (response.status === 401 && token) {
         // Only token-authenticated calls: a failed login form's own 401 is
         // not a session expiry.
-        onUnauthorized?.();
+        onUnauthorized?.(token);
       }
 
       throw new ApiError(
