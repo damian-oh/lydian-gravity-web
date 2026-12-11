@@ -4,7 +4,7 @@ import { AuthPageShell } from "@/features/auth/components/auth-page-shell";
 import { LoginCard } from "@/features/auth/components/login-card";
 
 export const metadata: Metadata = {
-  title: "Login | Lydian Gravity",
+  title: "Sign in | Lydian Gravity",
   description: "Sign in to continue building song sketches in Lydian Gravity.",
 };
 

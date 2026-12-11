@@ -153,7 +153,6 @@ export function RegistrationForm() {
         name="password"
         type="password"
         autoComplete="new-password"
-        placeholder="Create a password"
         value={values.password}
         onChange={handleChange}
         disabled={isSubmitting}
@@ -167,7 +166,6 @@ export function RegistrationForm() {
         name="confirmPassword"
         type="password"
         autoComplete="new-password"
-        placeholder="Re-enter your password"
         value={values.confirmPassword}
         onChange={handleChange}
         disabled={isSubmitting}
@@ -176,7 +174,7 @@ export function RegistrationForm() {
       />
 
       <AuthPrimaryButton type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Creating Account..." : "Create Account"}
+        {isSubmitting ? "Creating account..." : "Create account"}
       </AuthPrimaryButton>
     </form>
   );

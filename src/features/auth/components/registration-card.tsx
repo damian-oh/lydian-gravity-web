@@ -6,11 +6,10 @@ export function RegistrationCard() {
   return (
     <AuthCard
       title="Register"
-      description="Create your Lydian Gravity account to start building song sketches."
       footer={
-        <p className="text-sm text-foreground/65">
+        <p className="text-sm text-muted">
           Already have an account?{" "}
-          <AuthTextLink href="/login">Sign In</AuthTextLink>
+          <AuthTextLink href="/login">Sign in</AuthTextLink>
         </p>
       }
     >

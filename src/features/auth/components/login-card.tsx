@@ -17,17 +17,16 @@ export function LoginCard({
 }: LoginCardProps) {
   return (
     <AuthCard
-      title="Sign In"
-      description="Sign in to continue building song sketches in Lydian Gravity."
+      title="Sign in"
       status={
         registrationComplete ? (
           <AuthMessage variant="success">
-            Account created. Sign in with your new credentials.
+            Account created. Sign in to continue.
           </AuthMessage>
         ) : undefined
       }
       footer={
-        <p className="text-sm text-foreground/65">
+        <p className="text-sm text-muted">
           Need an account?{" "}
           <AuthTextLink href="/register">Register</AuthTextLink>
         </p>

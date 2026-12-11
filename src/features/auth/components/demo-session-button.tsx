@@ -50,11 +50,9 @@ export function DemoSessionButton({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-highlight/80" />
-        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-foreground/45">
-          or
-        </span>
-        <span className="h-px flex-1 bg-highlight/80" />
+        <span className="h-px flex-1 bg-highlight" />
+        <span className="text-sm text-muted">or</span>
+        <span className="h-px flex-1 bg-highlight" />
       </div>
 
       {error ? <AuthMessage variant="error">{error}</AuthMessage> : null}
@@ -63,9 +61,9 @@ export function DemoSessionButton({
         type="button"
         onClick={handleClick}
         disabled={isStarting}
-        className="inline-flex w-full items-center justify-center rounded-2xl border border-highlight/80 bg-background/60 px-4 py-3 text-sm font-semibold uppercase tracking-[0.18em] text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex w-full items-center justify-center rounded-2xl border border-highlight bg-background px-4 py-3 text-sm font-semibold text-foreground transition hover:border-accent/30 focus:outline-none focus:ring-4 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isStarting ? "Starting Demo..." : "Continue As Demo User"}
+        {isStarting ? "Starting demo..." : "Try the demo"}
       </button>
     </div>
   );
