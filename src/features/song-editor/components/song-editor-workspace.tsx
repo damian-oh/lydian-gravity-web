@@ -12,6 +12,7 @@ import {
 import { useArrangementDraft } from "@/features/song-editor/lib/use-arrangement-draft";
 import { ChordPicker } from "@/features/song-editor/components/chord-picker";
 import { MelodyLaneEditor } from "@/features/song-editor/components/melody-lane-editor";
+import { sameArrangementContent } from "@/features/song-editor/lib/arrangement-draft";
 import {
   buildChordCatalog,
   formatChordSourceLabel,
@@ -737,8 +738,11 @@ export function SongEditorWorkspace({
     "progression",
   );
   const [transportScopeKey, setTransportScopeKey] = useState(0);
-  const [dirty, setDirty] = useState(Boolean(initialDraftSections));
   const [isSaving, setIsSaving] = useState(false);
+  const dirty = useMemo(
+    () => !sameArrangementContent(sections, song.sections),
+    [sections, song.sections],
+  );
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   useArrangementDraft(song, sections, dirty);
@@ -821,7 +825,6 @@ export function SongEditorWorkspace({
           ? currentActiveSectionId
           : (savedSong.sections[0]?.id ?? 0),
       );
-      setDirty(false);
       setSaveMessage("Arrangement saved.");
     } catch (error) {
       setSaveError(
@@ -918,8 +921,7 @@ export function SongEditorWorkspace({
     transportState.currentBeat / activeTimeline.beatsPerBar,
   );
 
-  function markArrangementDirty() {
-    setDirty(true);
+  function clearSaveFeedback() {
     setSaveMessage(null);
     setSaveError(null);
   }
@@ -938,7 +940,7 @@ export function SongEditorWorkspace({
     sectionId: number,
     sectionType: SectionType,
   ) {
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections((currentSections) =>
       reindexSections(
         currentSections.map((section) =>
@@ -949,7 +951,7 @@ export function SongEditorWorkspace({
   }
 
   function handleBarCountChange(sectionId: number, nextBarCount: number) {
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections((currentSections) =>
       reindexSections(
         currentSections.map((section) => {
@@ -994,7 +996,7 @@ export function SongEditorWorkspace({
       sections.filter((section) => section.id !== sectionId),
     );
 
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections(nextSections);
 
     if (activeSectionId !== sectionId) {
@@ -1010,7 +1012,7 @@ export function SongEditorWorkspace({
   }
 
   function handleAddSection(sectionType: SectionType) {
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections((currentSections) => {
       const nextSectionId = getNextSectionId(currentSections);
       const nextSection: SongSectionModel = {
@@ -1096,7 +1098,7 @@ export function SongEditorWorkspace({
       ),
     );
 
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections(nextSections);
     setSelectedChordId(nextChord.id);
     setPickerState(null);
@@ -1131,7 +1133,7 @@ export function SongEditorWorkspace({
       ),
     );
 
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections(nextSections);
     setSelectedChordId(
       removedSelection ? (remainingChords[0]?.id ?? null) : selectedChordId,
@@ -1165,7 +1167,7 @@ export function SongEditorWorkspace({
       ),
     );
 
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections(nextSections);
     setSelectedMelodyNoteId(nextNote.id);
   }
@@ -1174,7 +1176,7 @@ export function SongEditorWorkspace({
     noteId: number,
     next: Pick<MelodicNoteModel, "pitch" | "startBeat" | "durationBeats">,
   ) {
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections((currentSections) =>
       reindexSections(
         currentSections.map((section) => {
@@ -1219,7 +1221,7 @@ export function SongEditorWorkspace({
     const nextSelectedMelodyNoteId =
       selectedMelodyNoteId === noteId ? null : selectedMelodyNoteId;
 
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections((currentSections) =>
       reindexSections(
         currentSections.map((section) => {
@@ -1297,7 +1299,7 @@ export function SongEditorWorkspace({
         </div>
       </header>
 
-      {saveMessage || saveError ? (
+      {(saveMessage && !dirty) || saveError ? (
         <div
           role={saveError ? "alert" : "status"}
           className={cn(

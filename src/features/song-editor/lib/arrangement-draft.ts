@@ -20,6 +20,10 @@ function withoutTheory(section: SongSectionModel) {
   return { ...section, theory: undefined };
 }
 
+function legacyBaseline(song: SongSketchModel) {
+  return JSON.stringify([song.updatedAt, song.sections.map(withoutTheory)]);
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
 }
@@ -66,9 +70,38 @@ function isStoredSection(section: unknown): section is StoredSection {
 // Keep edits available within this document if session storage is unavailable.
 const memoryDrafts = new Map<string, string>();
 
+// The arrangement PUT can regenerate every database ID. Match editable fields
+// in a fixed order to recognize a save completed during a full-page reload.
+const arrangementFields = [
+  "sectionType",
+  "label",
+  "orderIndex",
+  "totalBeats",
+  "chords",
+  "melodicNotes",
+  "root",
+  "quality",
+  "chordName",
+  "notes",
+  "startBeat",
+  "durationBeats",
+  "parentMode",
+  "pitch",
+];
+
+function fingerprint(sections: readonly StoredSection[]) {
+  return JSON.stringify(sections, arrangementFields);
+}
+
 export function arrangementBaseline(song: SongSketchModel) {
-  // Include sections as well as the timestamp for two saves in the same second.
-  return JSON.stringify([song.updatedAt, song.sections.map(withoutTheory)]);
+  return fingerprint(song.sections);
+}
+
+export function sameArrangementContent(
+  left: readonly StoredSection[],
+  right: readonly StoredSection[],
+) {
+  return left === right || fingerprint(left) === fingerprint(right);
 }
 
 function readStorage(key: string) {
@@ -127,6 +160,26 @@ function storedDraft(key: string): Draft | null {
   }
 }
 
+function upgradeScopedBaseline(base: string) {
+  // Early lifetime-scoped drafts serialized [updatedAt, sections]. Their
+  // creation timestamp is already in the key, so metadata changes are safe.
+  if (!base.startsWith('["')) return base;
+  try {
+    const legacy: unknown = JSON.parse(base);
+    if (
+      Array.isArray(legacy) &&
+      typeof legacy[0] === "string" &&
+      Array.isArray(legacy[1]) &&
+      legacy[1].every(isStoredSection)
+    ) {
+      return fingerprint(legacy[1]);
+    }
+  } catch {
+    // An unrecognized baseline still requires explicit conflict resolution.
+  }
+  return base;
+}
+
 export function readArrangementDraft(song: SongSketchModel) {
   const key = arrangementDraftKey(song);
   const base = arrangementBaseline(song);
@@ -135,11 +188,21 @@ export function readArrangementDraft(song: SongSketchModel) {
   if (!draft) {
     const legacy = storedDraft(legacyKey);
     // The legacy key didn't distinguish songs whose database ID was reused.
-    if (!legacy || legacy.base !== base) return null;
+    if (!legacy || legacy.base !== legacyBaseline(song)) return null;
     draft = { base, sections: legacy.sections };
     if (storeDraft(key, draft)) clearArrangementDraft(legacyKey);
+  } else {
+    const upgraded = upgradeScopedBaseline(draft.base);
+    if (upgraded !== draft.base) {
+      draft = { ...draft, base: upgraded };
+      storeDraft(key, draft);
+    }
   }
 
+  if (sameArrangementContent(draft.sections, song.sections)) {
+    clearSongArrangementDraft(song);
+    return null;
+  }
   return {
     conflict: draft.base !== base,
     sections: draft.sections.map((section) => ({
@@ -159,10 +222,7 @@ export function acknowledgeArrangementSave(
   const draft = storedDraft(key);
   if (!draft || draft.base !== arrangementBaseline(previous)) return;
 
-  if (
-    JSON.stringify(draft.sections) ===
-    JSON.stringify(submitted.map(withoutTheory))
-  ) {
+  if (sameArrangementContent(draft.sections, submitted)) {
     clearSongArrangementDraft(previous);
   } else {
     // Local editing continued while this request was in flight.

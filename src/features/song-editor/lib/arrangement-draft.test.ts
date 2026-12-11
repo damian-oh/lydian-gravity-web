@@ -7,6 +7,7 @@ import {
   clearArrangementDraft,
   clearSongArrangementDraft,
   readArrangementDraft,
+  sameArrangementContent,
   writeArrangementDraft,
 } from "./arrangement-draft";
 import { demoSong } from "./mock-song-data";
@@ -69,6 +70,19 @@ describe("arrangement draft recovery", () => {
     expect(recovered?.sections[0].totalBeats).toBe(32);
   });
 
+  it("loads current and older scoped drafts after a metadata-only rename", () => {
+    const renamed = { ...demoSong, title: "Renamed", updatedAt: "later" };
+    for (const base of [legacyBase, arrangementBaseline(demoSong)]) {
+      entries.set(key, JSON.stringify({ base, sections: edited }));
+      const draft = readArrangementDraft(renamed);
+      expect(draft?.conflict).toBe(false);
+      expect(draft?.sections[0].totalBeats).toBe(32);
+      expect(JSON.parse(entries.get(key)!).base).toBe(
+        arrangementBaseline(renamed),
+      );
+    }
+  });
+
   it("isolates a new song using the same database ID", () => {
     writeArrangementDraft(key, arrangementBaseline(demoSong), edited);
     const replacement = { ...demoSong, createdAt: "2026-11-11T12:00:00Z" };
@@ -113,11 +127,61 @@ describe("arrangement draft recovery", () => {
     expect(entries.has(legacyKey)).toBe(false);
   });
 
+  it("drops a recovered arrangement that matches the saved content", () => {
+    const reassigned = demoSong.sections.map((section) => ({
+      ...section,
+      id: section.id + 1,
+      theory: { ...section.theory, melodyPrompt: "other cue" },
+    }));
+    expect(sameArrangementContent(reassigned, demoSong.sections)).toBe(true);
+    expect(sameArrangementContent(edited, demoSong.sections)).toBe(false);
+    writeArrangementDraft(key, arrangementBaseline(demoSong), reassigned);
+    expect(readArrangementDraft(demoSong)).toBeNull();
+    expect(entries.has(key)).toBe(false);
+  });
+
+  it("preserves a revert to the pre-save content while a different snapshot is saving", () => {
+    writeArrangementDraft(key, arrangementBaseline(demoSong), edited);
+    writeArrangementDraft(
+      key,
+      arrangementBaseline(demoSong),
+      demoSong.sections,
+    );
+    const saved = { ...demoSong, updatedAt: "later", sections: edited };
+    acknowledgeArrangementSave(demoSong, edited, saved);
+    const draft = readArrangementDraft(saved);
+    expect(draft?.conflict).toBe(false);
+    expect(sameArrangementContent(draft!.sections, demoSong.sections)).toBe(
+      true,
+    );
+  });
+
   it("clears a submitted draft if its save returns after the editor unmounts", () => {
     writeArrangementDraft(key, arrangementBaseline(demoSong), edited);
     const saved = { ...demoSong, updatedAt: "later", sections: edited };
     acknowledgeArrangementSave(demoSong, edited, saved);
     expect(readArrangementDraft(saved)).toBeNull();
+  });
+
+  it("recognizes a committed save even if a reload interrupted its acknowledgement", () => {
+    writeArrangementDraft(key, arrangementBaseline(demoSong), edited);
+    const reassigned = edited.map((section) => ({
+      ...section,
+      id: section.id + 100,
+      chords: section.chords.map((chord) => ({
+        ...chord,
+        id: chord.id + 100,
+        sectionId: section.id + 100,
+      })),
+    }));
+    expect(
+      readArrangementDraft({
+        ...demoSong,
+        updatedAt: "later",
+        sections: reassigned,
+      }),
+    ).toBeNull();
+    expect(entries.has(key)).toBe(false);
   });
 
   it("rebases later edits on the saved revision without reviving a discarded draft", () => {
