@@ -1326,11 +1326,7 @@ export function SongEditorWorkspace({
         </section>
       )}
 
-      <PanelShell
-        title="Define the section flow"
-        description="Set the order and bar count of each section."
-        bodyClassName="space-y-4"
-      >
+      <PanelShell title="Sections" bodyClassName="space-y-4">
         <div className="-mx-1 overflow-x-auto px-1 pb-2">
           <div className="flex gap-4">
             {sections.map((section, index) => {
@@ -1348,11 +1344,11 @@ export function SongEditorWorkspace({
               return (
                 <div
                   key={section.id}
-                  className="w-[17rem] shrink-0 rounded-[1.35rem] border border-highlight/70 bg-background/50 p-4"
+                  className="w-[17rem] shrink-0 rounded-[1.35rem] border border-highlight/70 bg-background p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
+                      <p className="text-xs font-semibold text-muted">
                         Section {index + 1}
                       </p>
                       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -1366,7 +1362,7 @@ export function SongEditorWorkspace({
                       type="button"
                       onClick={() => handleRemoveSection(section.id)}
                       disabled={sections.length === 1}
-                      className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/72 transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                      className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold text-muted transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Remove
                     </button>
@@ -1374,8 +1370,8 @@ export function SongEditorWorkspace({
 
                   <div className="mt-4 space-y-4">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-                        Base Section Type
+                      <p className="text-xs font-semibold text-muted">
+                        Section type
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {sectionTypes.map((option) => (
@@ -1389,7 +1385,7 @@ export function SongEditorWorkspace({
                               "rounded-full border px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                               section.sectionType === option
                                 ? "border-accent/35 bg-accent-soft text-foreground"
-                                : "border-highlight/80 bg-surface text-foreground/72 hover:border-accent/25 hover:text-foreground",
+                                : "border-highlight/80 bg-surface text-muted hover:border-accent/25 hover:text-foreground",
                             )}
                           >
                             {option}
@@ -1400,10 +1396,16 @@ export function SongEditorWorkspace({
 
                     <div>
                       <div className="flex items-center justify-between gap-3">
-                        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-                          Bars
-                        </p>
-                        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-foreground/45">
+                        <label
+                          htmlFor={`section-bars-${section.id}`}
+                          className="relative text-xs font-semibold text-muted"
+                        >
+                          Bars{" "}
+                          <span className="sr-only">
+                            for section {sectionDisplayLabel}
+                          </span>
+                        </label>
+                        <span className="text-xs font-semibold text-muted">
                           Min {minimumBarCount}
                         </span>
                       </div>
@@ -1418,11 +1420,12 @@ export function SongEditorWorkspace({
                             )
                           }
                           disabled={sectionTimeline.barCount <= minimumBarCount}
-                          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-sm font-semibold text-foreground/72 transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-sm font-semibold text-muted transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           -
                         </button>
                         <input
+                          id={`section-bars-${section.id}`}
                           type="number"
                           min={minimumBarCount}
                           value={sectionTimeline.barCount}
@@ -1432,7 +1435,7 @@ export function SongEditorWorkspace({
                               Number(event.currentTarget.value),
                             )
                           }
-                          className="w-20 rounded-[1rem] border border-highlight/80 bg-background/55 px-3 py-2 text-center text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
+                          className="w-20 rounded-[1rem] border border-highlight/80 bg-surface px-3 py-2 text-center text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
                         />
                         <button
                           type="button"
@@ -1442,7 +1445,7 @@ export function SongEditorWorkspace({
                               sectionTimeline.barCount + 1,
                             )
                           }
-                          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-sm font-semibold text-foreground/72 transition hover:border-accent/30 hover:text-foreground"
+                          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-sm font-semibold text-muted transition hover:border-accent/30 hover:text-foreground"
                         >
                           +
                         </button>
@@ -1460,10 +1463,10 @@ export function SongEditorWorkspace({
                               )
                             }
                             className={cn(
-                              "rounded-full border px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition focus:outline-none focus:ring-4 focus:ring-accent/15",
+                              "rounded-full border px-3 py-2 text-xs font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                               sectionTimeline.barCount === preset
                                 ? "border-accent/35 bg-accent-soft text-foreground"
-                                : "border-highlight/80 bg-surface text-foreground/72 hover:border-accent/25 hover:text-foreground",
+                                : "border-highlight/80 bg-surface text-muted hover:border-accent/25 hover:text-foreground",
                             )}
                           >
                             {preset} bars
@@ -1478,29 +1481,21 @@ export function SongEditorWorkspace({
           </div>
         </div>
 
-        <div className="rounded-[1.35rem] border border-dashed border-highlight bg-background/35 p-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-            Add Section
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {sectionTypes.map((sectionType) => (
-              <button
-                key={sectionType}
-                type="button"
-                onClick={() => handleAddSection(sectionType)}
-                className="rounded-full border border-highlight/80 bg-surface px-4 py-2 text-sm font-semibold text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
-              >
-                Add {sectionType}
-              </button>
-            ))}
-          </div>
+        <div className="grid grid-cols-2 gap-2 min-[22rem]:grid-cols-4 sm:flex sm:flex-wrap">
+          {sectionTypes.map((sectionType) => (
+            <button
+              key={sectionType}
+              type="button"
+              onClick={() => handleAddSection(sectionType)}
+              className="rounded-full border border-highlight bg-background px-2 py-2 text-sm sm:px-4 font-semibold text-muted transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
+            >
+              Add {sectionType}
+            </button>
+          ))}
         </div>
       </PanelShell>
 
-      <PanelShell
-        title="Song structure"
-        bodyClassName="space-y-5"
-      >
+      <PanelShell title="Song structure" bodyClassName="space-y-5">
         <div className="flex gap-3 overflow-x-auto pb-2">
           {sections.map((section) => {
             const sectionTimeline = buildTimelineSpec(
@@ -1515,26 +1510,23 @@ export function SongEditorWorkspace({
               <button
                 key={section.id}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => handleActivateSection(section)}
                 className={cn(
-                  "min-w-[13rem] rounded-[1.35rem] border px-4 py-4 text-left transition focus:outline-none focus:ring-4 focus:ring-accent/15",
+                  "flex min-w-[13rem] items-center justify-between gap-3 rounded-[1.35rem] border px-4 py-4 text-left transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                   isActive
-                    ? "border-accent/35 bg-accent-soft/75"
-                    : "border-highlight/80 bg-background/45 hover:border-accent/25 hover:bg-background/70",
+                    ? "border-accent/35 bg-accent-soft"
+                    : "border-highlight/80 bg-background hover:border-accent/25 hover:bg-highlight",
                 )}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65">
-                    {section.sectionType}
-                  </span>
-                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-foreground/45">
-                    {sectionTimeline.barCount} bars
-                  </span>
-                </div>
-
-                <p className="mt-4 text-lg font-semibold text-foreground">
+                <span className="text-lg font-semibold text-foreground">
                   {sectionDisplayLabel}
-                </p>
+                </span>
+                <span className="text-xs font-semibold text-muted">
+                  {sectionTimeline.barCount === 1
+                    ? "1 bar"
+                    : `${sectionTimeline.barCount} bars`}
+                </span>
               </button>
             );
           })}
@@ -1555,7 +1547,7 @@ export function SongEditorWorkspace({
             actions={transportActions}
           />
 
-          <div className="flex gap-2 lg:hidden">
+          <div className="flex flex-wrap gap-2 lg:hidden">
             {[
               { key: "progression", label: "Progression" },
               { key: "melody", label: "Melody" },
@@ -1563,6 +1555,7 @@ export function SongEditorWorkspace({
               <button
                 key={option.key}
                 type="button"
+                aria-pressed={mobileView === option.key}
                 onClick={() =>
                   setMobileView(option.key as "progression" | "melody")
                 }
@@ -1570,7 +1563,7 @@ export function SongEditorWorkspace({
                   "rounded-full border px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                   mobileView === option.key
                     ? "border-accent/35 bg-accent-soft text-foreground"
-                    : "border-highlight/80 bg-surface text-foreground/72",
+                    : "border-highlight/80 bg-surface text-muted",
                 )}
               >
                 {option.label}
