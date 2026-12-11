@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { PanelShell } from "@/components/ui/panel-shell";
 import { useAuth } from "@/features/auth/providers/auth-provider";
@@ -23,12 +23,15 @@ const pendingSaves = new Map<string, ReturnType<typeof saveArrangement>>();
 export function SongEditorLoader({ songId }: Readonly<{ songId: string }>) {
   const { token, user } = useAuth();
   const accountSongKey = `${user?.id}:${songId}`;
+  const [visit, setVisit] = useState(0);
+  const reopen = useCallback(() => setVisit((last) => last + 1), []);
   return (
     <EditorForSong
-      key={accountSongKey}
+      key={`${accountSongKey}:${visit}`}
       accountSongKey={accountSongKey}
       songId={songId}
       token={token}
+      onDiscard={reopen}
     />
   );
 }
@@ -37,10 +40,12 @@ function EditorForSong({
   accountSongKey,
   songId,
   token,
+  onDiscard,
 }: Readonly<{
   accountSongKey: string;
   songId: string;
   token: string | null;
+  onDiscard: () => void;
 }>) {
   const [song, setSong] = useState<SongSketchModel | null>(null);
   const [draft, setDraft] =
@@ -175,6 +180,7 @@ function EditorForSong({
       song={song}
       initialDraftSections={draft?.sections}
       hasUnconfirmedSave={Boolean(draft?.pending)}
+      onDiscard={onDiscard}
       onSaveArrangement={async (sections) => {
         const save = saveArrangement(token, song, sections, () => active.current);
         pendingSaves.set(accountSongKey, save);

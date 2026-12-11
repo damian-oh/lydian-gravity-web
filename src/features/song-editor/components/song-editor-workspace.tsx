@@ -39,6 +39,7 @@ type SongEditorWorkspaceProps = Readonly<{
   song: SongSketchModel;
   initialDraftSections?: readonly SongSectionModel[];
   hasUnconfirmedSave: boolean;
+  onDiscard: () => void;
   onSaveArrangement: (
     sections: readonly SongSectionModel[],
   ) => Promise<boolean>;
@@ -723,6 +724,7 @@ export function SongEditorWorkspace({
   song,
   initialDraftSections,
   hasUnconfirmedSave,
+  onDiscard,
   onSaveArrangement,
 }: SongEditorWorkspaceProps) {
   const initialSections = initialDraftSections ?? song.sections;
@@ -754,7 +756,7 @@ export function SongEditorWorkspace({
   );
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [lastSaveError, setSaveError] = useState<string | null>(null);
-  useArrangementDraft(song, sections, dirty);
+  useArrangementDraft(song, sections, dirty, onDiscard);
   const saveError =
     lastSaveError ??
     (dirty && hasUnconfirmedSave && !isSaving ? unconfirmedSaveMessage : null);
