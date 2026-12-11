@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { PanelShell } from "@/components/ui/panel-shell";
 import { TransportBar } from "@/features/audio-preview/components/transport-bar";
@@ -482,6 +482,7 @@ function buildSongChordFromCatalogItem(
 
 function ChordSlotCard({
   slot,
+  pickerButtonId,
   masterMode,
   selected,
   pickerOpen,
@@ -493,6 +494,7 @@ function ChordSlotCard({
   style,
 }: Readonly<{
   slot: ChordSlot;
+  pickerButtonId?: string;
   masterMode: string;
   selected: boolean;
   pickerOpen: boolean;
@@ -506,6 +508,7 @@ function ChordSlotCard({
   if (!slot.chord) {
     return (
       <button
+        id={pickerButtonId}
         type="button"
         onClick={onOpenPicker}
         className={cn(
@@ -557,6 +560,7 @@ function ChordSlotCard({
           </p>
         </div>
         <button
+          id={pickerButtonId}
           type="button"
           onClick={onOpenPicker}
           className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
@@ -649,29 +653,65 @@ function ChordPickerMobileSheet({
   onClose: () => void;
   onSelect: (item: ChordCatalogItem) => void;
 }>) {
-  if (!pickerState) {
-    return null;
-  }
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !pickerState) {
+      return;
+    }
+
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const syncViewport = () => {
+      if (desktop.matches) {
+        dialog.close();
+      } else if (!dialog.open) {
+        dialog.showModal();
+      }
+    };
+
+    syncViewport();
+    desktop.addEventListener("change", syncViewport);
+    return () => {
+      desktop.removeEventListener("change", syncViewport);
+      if (dialog.open) {
+        dialog.close();
+        // Adding a chord replaces the original Add button with Change.
+        document
+          .getElementById(`mobile-chord-${pickerState.barIndex}`)
+          ?.focus({ preventScroll: true });
+      }
+    };
+  }, [pickerState]);
 
   return (
-    <div className="lg:hidden">
-      <button
-        type="button"
-        aria-label="Close chord picker"
-        onClick={onClose}
-        className="fixed inset-0 z-40 bg-slate-950/35"
-      />
-      <div className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-hidden rounded-t-[1.8rem] border border-highlight/80 bg-background p-4 shadow-[0_-24px_60px_-32px_rgba(15,23,42,0.75)]">
-        <ChordPicker
-          catalog={catalog}
-          currentChord={currentChord}
-          defaultTab={pickerState.defaultTab}
-          slotLabel={`Bar ${pickerState.barIndex + 1}`}
-          onClose={onClose}
-          onSelect={onSelect}
-        />
-      </div>
-    </div>
+    <dialog
+      ref={dialogRef}
+      aria-label={`Chord picker for bar ${(pickerState?.barIndex ?? 0) + 1}`}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[1.8rem] border border-highlight/80 bg-background text-foreground shadow-[0_-24px_60px_-32px_rgba(15,23,42,0.75)] backdrop:bg-slate-950/35"
+    >
+      {pickerState ? (
+        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <ChordPicker
+            catalog={catalog}
+            currentChord={currentChord}
+            defaultTab={pickerState.defaultTab}
+            slotLabel={`Bar ${pickerState.barIndex + 1}`}
+            onClose={onClose}
+            onSelect={onSelect}
+          />
+        </div>
+      ) : null}
+    </dialog>
   );
 }
 
@@ -1588,6 +1628,7 @@ export function SongEditorWorkspace({
                   <ChordSlotCard
                     key={slot.barIndex}
                     slot={slot}
+                    pickerButtonId={`mobile-chord-${slot.barIndex}`}
                     masterMode={song.masterMode}
                     selected={slot.chord?.id === selectedChord?.id}
                     playing={

@@ -95,7 +95,7 @@ export function ChordPicker({
         ))}
       </div>
 
-      <div className="mt-4 max-h-[min(60vh,34rem)] space-y-4 overflow-y-auto pr-1 lg:max-h-[42rem]">
+      <div className="mt-4 space-y-4 pr-1 lg:max-h-[42rem] lg:overflow-y-auto">
         {groups.map((group) => (
           <section
             key={group.id}
