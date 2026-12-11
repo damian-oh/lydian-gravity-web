@@ -119,55 +119,6 @@ function buildTimelineSpec(
   };
 }
 
-function TimelineBarHeader({
-  timeline,
-  columnTemplate,
-  expanded = false,
-}: Readonly<{
-  timeline: TimelineSpec;
-  columnTemplate?: string;
-  expanded?: boolean;
-}>) {
-  return (
-    <div
-      className={cn(
-        "mb-3 grid text-xs font-semibold uppercase tracking-[0.2em] text-foreground/45",
-        expanded ? "gap-0" : "gap-2",
-      )}
-      style={{
-        gridTemplateColumns:
-          columnTemplate ?? `repeat(${timeline.totalBeats}, minmax(0, 1fr))`,
-      }}
-    >
-      {timeline.bars.map((bar) =>
-        expanded ? (
-          <div
-            key={bar.index}
-            className="px-1.5"
-            style={{
-              gridColumn: `span ${bar.beatCount}`,
-            }}
-          >
-            <div className="rounded-full border border-highlight/70 bg-background/45 px-3 py-2 text-center">
-              Bar {bar.index + 1}
-            </div>
-          </div>
-        ) : (
-          <div
-            key={bar.index}
-            className="rounded-full border border-highlight/70 bg-background/45 px-3 py-2 text-center"
-            style={{
-              gridColumn: `span ${bar.beatCount}`,
-            }}
-          >
-            Bar {bar.index + 1}
-          </div>
-        ),
-      )}
-    </div>
-  );
-}
-
 function buildExpandedTimelineColumns(totalBeats: number) {
   return `repeat(${totalBeats}, minmax(${desktopBeatMinWidthRem}rem, 1fr))`;
 }
@@ -460,7 +411,7 @@ function getChordSourceBadgeClassName(parentMode: string, masterMode: string) {
     case "modalInterchange":
       return "border border-amber-500/25 bg-amber-500/10 text-amber-950 dark:text-amber-100";
     default:
-      return "border border-highlight/80 bg-surface text-foreground/65";
+      return "border border-highlight/80 bg-surface text-muted";
   }
 }
 
@@ -517,28 +468,21 @@ function ChordSlotCard({
         type="button"
         onClick={onOpenPicker}
         className={cn(
-          "flex h-full min-h-[11rem] w-full flex-col justify-between rounded-[1.3rem] border border-dashed px-4 py-4 text-left transition focus:outline-none focus:ring-4 focus:ring-accent/15",
+          "flex h-full w-full flex-col rounded-[1.3rem] border border-dashed px-4 py-4 text-left transition focus:outline-none focus:ring-4 focus:ring-accent/15",
           pickerOpen
-            ? "border-accent/35 bg-accent-soft/55"
-            : "border-highlight/80 bg-background/35 hover:border-accent/25 hover:bg-background/55",
+            ? "border-accent/35 bg-accent-soft"
+            : "border-highlight/80 bg-background hover:border-accent/25 hover:bg-highlight",
           playing && "ring-2 ring-accent/60",
           className,
         )}
         style={style}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-              Bar {slot.barIndex + 1}
-            </p>
-            <p className="mt-3 text-lg font-semibold text-foreground">
-              Add chord
-            </p>
-          </div>
-          <span className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65">
-            Slot
-          </span>
-        </div>
+        <span className="text-xs font-semibold text-muted">
+          Bar {slot.barIndex + 1}
+        </span>
+        <span className="mt-3 text-lg font-semibold text-foreground">
+          Add chord
+        </span>
       </button>
     );
   }
@@ -548,8 +492,8 @@ function ChordSlotCard({
       className={cn(
         "flex h-full flex-col rounded-[1.3rem] border px-4 py-4 transition",
         selected || pickerOpen
-          ? "border-accent/35 bg-accent-soft/75"
-          : "border-highlight/80 bg-background/45 hover:border-accent/25 hover:bg-background/70",
+          ? "border-accent/35 bg-accent-soft"
+          : "border-highlight/80 bg-background hover:border-accent/25 hover:bg-highlight",
         playing && "ring-2 ring-accent/60",
         className,
       )}
@@ -557,7 +501,7 @@ function ChordSlotCard({
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
+          <p className="text-xs font-semibold text-muted">
             Bar {slot.barIndex + 1}
           </p>
           <p className="mt-3 text-xl font-semibold text-foreground">
@@ -568,7 +512,7 @@ function ChordSlotCard({
           id={pickerButtonId}
           type="button"
           onClick={onOpenPicker}
-          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
+          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold text-muted transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
         >
           Change
         </button>
@@ -578,18 +522,18 @@ function ChordSlotCard({
         type="button"
         onClick={onSelect}
         aria-pressed={selected}
-        className="mt-4 block w-full flex-1 text-left focus:outline-none"
+        className="mt-4 block w-full flex-1 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-accent"
       >
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]",
+              "rounded-full px-3 py-1 text-xs font-semibold",
               getChordSourceBadgeClassName(slot.chord.parentMode, masterMode),
             )}
           >
             {formatChordSourceLabel(slot.chord.parentMode, masterMode)}
           </span>
-          <span className="rounded-full border border-highlight/80 bg-surface px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65">
+          <span className="rounded-full border border-highlight/80 bg-surface px-3 py-1 text-xs font-semibold text-muted">
             {formatBeatWindow(slot.chord.startBeat, slot.chord.durationBeats)}
           </span>
         </div>
@@ -603,7 +547,7 @@ function ChordSlotCard({
         <button
           type="button"
           onClick={onRemove}
-          className="rounded-full border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-rose-950 transition hover:brightness-95 focus:outline-none focus:ring-4 focus:ring-rose-500/20 dark:text-rose-100"
+          className="rounded-full border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-950 transition hover:brightness-95 focus:outline-none focus:ring-4 focus:ring-rose-500/20 dark:text-rose-100"
         >
           Remove
         </button>
@@ -631,7 +575,7 @@ function ChordPickerDesktopPopover({
 
   return (
     <div className="hidden lg:block">
-      <div className="mx-auto mb-2 w-full max-w-5xl rounded-[1.5rem] border border-highlight/70 bg-background/35 p-3">
+      <div className="mx-auto mb-2 w-full max-w-5xl rounded-[1.5rem] border border-highlight/70 bg-background p-3">
         <ChordPicker
           catalog={catalog}
           currentChord={currentChord}
@@ -702,7 +646,7 @@ function ChordPickerMobileSheet({
           onClose();
         }
       }}
-      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[1.8rem] border border-highlight/80 bg-background text-foreground shadow-[0_-24px_60px_-32px_rgba(15,23,42,0.75)] backdrop:bg-slate-950/35"
+      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[1.8rem] border border-highlight/80 bg-background text-foreground shadow-sm backdrop:bg-slate-950/35"
     >
       {pickerState ? (
         <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -1587,57 +1531,44 @@ export function SongEditorWorkspace({
               onSelect={handleSelectChordCatalogItem}
             />
 
-            <div className="space-y-4 lg:hidden">
-              <TimelineBarHeader timeline={activeTimeline} />
-
-              <div className="grid gap-3 md:grid-cols-2">
-                {activeChordSlots.map((slot) => (
-                  <ChordSlotCard
-                    key={slot.barIndex}
-                    slot={slot}
-                    pickerButtonId={`mobile-chord-${slot.barIndex}`}
-                    masterMode={song.masterMode}
-                    selected={slot.chord?.id === selectedChord?.id}
-                    playing={
-                      playheadActive && slot.barIndex === playheadBarIndex
+            <div className="grid gap-3 md:grid-cols-2 lg:hidden">
+              {activeChordSlots.map((slot) => (
+                <ChordSlotCard
+                  key={slot.barIndex}
+                  slot={slot}
+                  pickerButtonId={`mobile-chord-${slot.barIndex}`}
+                  masterMode={song.masterMode}
+                  selected={slot.chord?.id === selectedChord?.id}
+                  playing={
+                    playheadActive && slot.barIndex === playheadBarIndex
+                  }
+                  pickerOpen={
+                    pickerState?.sectionId === activeSection.id &&
+                    pickerState.barIndex === slot.barIndex
+                  }
+                  onSelect={() => {
+                    if (slot.chord) {
+                      setSelectedChordId(slot.chord.id);
                     }
-                    pickerOpen={
-                      pickerState?.sectionId === activeSection.id &&
-                      pickerState.barIndex === slot.barIndex
+                  }}
+                  onOpenPicker={() => handleOpenChordPicker(slot)}
+                  onRemove={() => {
+                    if (slot.chord) {
+                      handleRemoveChord(slot.chord.id);
                     }
-                    onSelect={() => {
-                      if (slot.chord) {
-                        setSelectedChordId(slot.chord.id);
-                      }
-                    }}
-                    onOpenPicker={() => handleOpenChordPicker(slot)}
-                    onRemove={() => {
-                      if (slot.chord) {
-                        handleRemoveChord(slot.chord.id);
-                      }
-                    }}
-                  />
-                ))}
-              </div>
+                  }}
+                />
+              ))}
             </div>
 
             <div className="hidden lg:block">
               <div className="-mx-1 overflow-x-auto px-1 pb-2">
-                <div
-                  className="space-y-4"
-                  style={{ minWidth: desktopTimelineMinWidth }}
-                >
-                  <TimelineBarHeader
-                    timeline={activeTimeline}
-                    columnTemplate={desktopTimelineColumns}
-                    expanded
-                  />
-
-                  <div className="relative overflow-hidden rounded-[1.4rem] border border-highlight/70 bg-background/45">
+                <div style={{ minWidth: desktopTimelineMinWidth }}>
+                  <div className="relative overflow-hidden rounded-[1.4rem] border border-highlight/70 bg-background">
                     {playheadActive ? (
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-accent shadow-[0_0_8px_rgba(245,158,11,0.6)]"
+                        className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-accent"
                         style={{
                           left: `${(transportState.currentBeat / activeTimeline.totalBeats) * 100}%`,
                         }}

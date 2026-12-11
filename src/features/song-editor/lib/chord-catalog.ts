@@ -19,7 +19,6 @@ export type ChordCatalogItem = Readonly<{
 export type ChordCatalogGroup = Readonly<{
   id: string;
   label: string;
-  description?: string;
   items: readonly ChordCatalogItem[];
 }>;
 
@@ -360,7 +359,7 @@ export function formatChordSourceLabel(parentMode: string, masterMode: string) {
   }
 
   if (parentMode === "secondary dominant") {
-    return "Secondary Dominant";
+    return "Secondary dominant";
   }
 
   return `From ${formatModeLabel(parentMode)}`;
@@ -372,6 +371,7 @@ export function buildChordCatalog(
 ): ChordCatalog {
   const diatonicChords = buildModeSeventhChords(masterTonalCenter, masterMode);
   const masterChromatic = getPreferredChromatic(masterTonalCenter, masterMode);
+  const keyLabel = `${masterTonalCenter} ${formatModeLabel(masterMode)}`;
   const diatonicSignatures = new Set(
     diatonicChords.map((chord) => getChordSignature(chord)),
   );
@@ -379,8 +379,7 @@ export function buildChordCatalog(
   const diatonic: readonly ChordCatalogGroup[] = [
     {
       id: "diatonic",
-      label: `${masterTonalCenter} ${formatModeLabel(masterMode)}`,
-      description: "Current-mode choices for the active sketch.",
+      label: keyLabel,
       items: diatonicChords.map((chord) => ({
         id: `diatonic-${chord.romanNumeral.toLowerCase()}`,
         category: "diatonic",
@@ -397,9 +396,7 @@ export function buildChordCatalog(
   const secondaryDominant: readonly ChordCatalogGroup[] = [
     {
       id: "secondary-dominants",
-      label: "Secondary Dominants",
-      description:
-        "Dominant chords that tonicize another degree of the current mode.",
+      label: keyLabel,
       items: diatonicChords
         .slice(1)
         .map((targetChord) =>
@@ -427,7 +424,6 @@ export function buildChordCatalog(
       return {
         id: `modal-${mode}`,
         label: formatModeLabel(mode),
-        description: `Parallel ${formatModeLabel(mode)} colors.`,
         items: borrowedChords,
       };
     })
