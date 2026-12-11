@@ -9,7 +9,7 @@ type SongPageProps = Readonly<{
 }>;
 
 export const metadata: Metadata = {
-  title: "Song Editor | Lydian Gravity",
+  title: "Song editor | Lydian Gravity",
   description:
     "Open the songwriting editor with section switching, theory cues, and preview controls.",
 };

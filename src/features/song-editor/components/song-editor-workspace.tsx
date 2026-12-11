@@ -1254,55 +1254,46 @@ export function SongEditorWorkspace({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-accent">
-            Sketch Editor
-          </p>
-          <div className="space-y-2">
-            <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
-              {song.title}
-            </h1>
-          </div>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="wrap-anywhere text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+          {song.title}
+        </h1>
 
-        <div className="flex max-w-xl flex-wrap justify-end gap-2">
-          <div className="flex flex-wrap justify-end gap-2">
-            {[
-              `${song.masterTonalCenter} ${formatModeLabel(song.masterMode)}`,
-              `${song.tempoBpm} BPM`,
-              song.timeSignature,
-              `${sections.length} sections`,
-            ].map((item) => (
-              <span
-                key={item}
-                className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-sm font-semibold text-foreground/72"
-              >
-                {item}
-              </span>
-            ))}
+        <div className="order-last flex w-full flex-wrap gap-2 lg:order-none lg:ml-auto lg:w-auto">
+          {[
+            `${song.masterTonalCenter} ${formatModeLabel(song.masterMode)}`,
+            `${song.tempoBpm} BPM`,
+            song.timeSignature,
+            sections.length === 1 ? "1 section" : `${sections.length} sections`,
+          ].map((item) => (
             <span
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-semibold",
-                dirty
-                  ? "border-accent/40 bg-accent-soft text-foreground"
-                  : "border-highlight/80 bg-surface text-foreground/72",
-              )}
+              key={item}
+              className="rounded-full border border-highlight/80 bg-surface px-2.5 py-1.5 text-xs sm:px-3 sm:py-2 sm:text-sm font-semibold text-muted"
             >
-              {dirty ? (
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 animate-pulse rounded-full bg-accent"
-                />
-              ) : null}
-              {dirty ? "Unsaved" : "Saved"}
+              {item}
             </span>
-          </div>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center gap-2 text-sm font-semibold",
+              dirty ? "text-foreground" : "text-muted",
+            )}
+          >
+            {dirty ? (
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 animate-pulse rounded-full bg-accent"
+              />
+            ) : null}
+            {dirty ? "Unsaved" : "Saved"}
+          </span>
           <button
             type="button"
             onClick={() => void handleSaveArrangement()}
             disabled={!dirty || isSaving}
-            className="rounded-full bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-accent px-5 py-3 text-sm font-semibold text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSaving ? "Saving..." : "Save"}
           </button>
