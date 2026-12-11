@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { PanelShell } from "@/components/ui/panel-shell";
 import { TransportBar } from "@/features/audio-preview/components/transport-bar";
@@ -9,7 +9,7 @@ import {
   useSectionTransport,
   type PlaybackChord,
 } from "@/features/audio-preview/lib/use-section-transport";
-import { useAppShellNavigation } from "@/components/layout/app-shell-navigation";
+import { useArrangementDraft } from "@/features/song-editor/lib/use-arrangement-draft";
 import { ChordPicker } from "@/features/song-editor/components/chord-picker";
 import { MelodyLaneEditor } from "@/features/song-editor/components/melody-lane-editor";
 import {
@@ -35,6 +35,7 @@ import { voiceProgression } from "@/lib/music/chord-voicing";
 
 type SongEditorWorkspaceProps = Readonly<{
   song: SongSketchModel;
+  initialDraftSections?: readonly SongSectionModel[];
   onSaveArrangement: (
     sections: readonly SongSectionModel[],
   ) => Promise<SongSketchModel>;
@@ -717,36 +718,30 @@ function ChordPickerMobileSheet({
 
 export function SongEditorWorkspace({
   song,
+  initialDraftSections,
   onSaveArrangement,
 }: SongEditorWorkspaceProps) {
-  const [sections, setSections] = useState(song.sections);
+  const initialSections = initialDraftSections ?? song.sections;
+  const [sections, setSections] = useState(initialSections);
   const [activeSectionId, setActiveSectionId] = useState(
-    song.sections[0]?.id ?? 0,
+    initialSections[0]?.id ?? 0,
   );
   const [selectedChordId, setSelectedChordId] = useState<number | null>(
-    song.sections[0]?.chords[0]?.id ?? null,
+    initialSections[0]?.chords[0]?.id ?? null,
   );
   const [selectedMelodyNoteId, setSelectedMelodyNoteId] = useState<
     number | null
-  >(song.sections[0]?.melodicNotes[0]?.id ?? null);
+  >(initialSections[0]?.melodicNotes[0]?.id ?? null);
   const [pickerState, setPickerState] = useState<PickerState | null>(null);
   const [mobileView, setMobileView] = useState<"progression" | "melody">(
     "progression",
   );
   const [transportScopeKey, setTransportScopeKey] = useState(0);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(Boolean(initialDraftSections));
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const { setNavigationGuard } = useAppShellNavigation();
-
-  useLayoutEffect(() => {
-    if (!dirty) return;
-    setNavigationGuard({
-      message: "Leave this editor and discard unsaved arrangement changes?",
-    });
-    return () => setNavigationGuard(null);
-  }, [dirty, setNavigationGuard]);
+  useArrangementDraft(song, sections, dirty);
 
   useEffect(() => {
     setPickerState(null);

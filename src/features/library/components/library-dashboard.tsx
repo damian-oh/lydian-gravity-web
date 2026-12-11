@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PanelShell } from "@/components/ui/panel-shell";
 import { useAuth } from "@/features/auth/providers/auth-provider";
+import { clearSongArrangementDraft } from "@/features/song-editor/lib/arrangement-draft";
 import {
   deleteSong,
   listSongs,
@@ -27,7 +28,7 @@ function formatDate(value: string) {
 }
 
 export function LibraryDashboard() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [songs, setSongs] = useState<readonly SongSummaryModel[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
@@ -151,6 +152,13 @@ export function LibraryDashboard() {
 
     try {
       await deleteSong(token, target.id);
+      if (user) {
+        clearSongArrangementDraft({
+          userId: user.id,
+          id: target.id,
+          createdAt: target.createdAt,
+        });
+      }
       setSongs((currentSongs) =>
         currentSongs.filter((currentSong) => currentSong.id !== target.id),
       );

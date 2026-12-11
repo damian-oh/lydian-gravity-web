@@ -6,6 +6,12 @@ import { useEffect, useState } from "react";
 import { PanelShell } from "@/components/ui/panel-shell";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import {
+  acknowledgeArrangementSave,
+  arrangementDraftKey,
+  clearSongArrangementDraft,
+  readArrangementDraft,
+} from "@/features/song-editor/lib/arrangement-draft";
+import {
   getSong,
   saveSongArrangement,
 } from "@/features/song-editor/lib/song-api";
@@ -13,9 +19,35 @@ import type { SongSketchModel } from "@/features/song-editor/lib/song-model";
 
 import { SongEditorWorkspace } from "./song-editor-workspace";
 
+// Reopening a sketch during an earlier editor's PUT must read the committed
+// version before comparing the server arrangement to a recovered draft.
+const pendingSaves = new Map<string, Promise<SongSketchModel>>();
+
 export function SongEditorLoader({ songId }: Readonly<{ songId: string }>) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const accountSongKey = `${user?.id}:${songId}`;
+  return (
+    <EditorForSong
+      key={accountSongKey}
+      accountSongKey={accountSongKey}
+      songId={songId}
+      token={token}
+    />
+  );
+}
+
+function EditorForSong({
+  accountSongKey,
+  songId,
+  token,
+}: Readonly<{
+  accountSongKey: string;
+  songId: string;
+  token: string | null;
+}>) {
   const [song, setSong] = useState<SongSketchModel | null>(null);
+  const [draft, setDraft] =
+    useState<ReturnType<typeof readArrangementDraft>>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
@@ -36,12 +68,16 @@ export function SongEditorLoader({ songId }: Readonly<{ songId: string }>) {
       setStatus("loading");
       setError(null);
 
-      void getSong(token, songId)
+      void Promise.resolve(pendingSaves.get(accountSongKey))
+        // A failed save leaves its local draft intact for recovery.
+        .catch(() => undefined)
+        .then(() => (cancelled ? undefined : getSong(token, songId)))
         .then((loadedSong) => {
-          if (cancelled) {
+          if (cancelled || !loadedSong) {
             return;
           }
 
+          setDraft(readArrangementDraft(loadedSong));
           setSong(loadedSong);
           setStatus("ready");
         })
@@ -63,7 +99,7 @@ export function SongEditorLoader({ songId }: Readonly<{ songId: string }>) {
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [songId, token]);
+  }, [accountSongKey, songId, token]);
 
   if (status === "loading") {
     return (
@@ -97,15 +133,56 @@ export function SongEditorLoader({ songId }: Readonly<{ songId: string }>) {
     );
   }
 
+  if (draft?.conflict) {
+    return (
+      <PanelShell
+        eyebrow="Unsaved changes"
+        title={song.title}
+        description="This sketch changed after your local edits. Choose the arrangement to open."
+        bodyClassName="flex flex-wrap gap-3"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            clearSongArrangementDraft(song);
+            setDraft({ ...draft, conflict: false });
+          }}
+          className="rounded-full bg-accent px-5 py-3 text-sm font-semibold text-slate-950 focus-visible:ring-4 focus-visible:ring-accent/40"
+        >
+          Restore local draft
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            clearSongArrangementDraft(song);
+            setDraft(null);
+          }}
+          className="rounded-full border border-highlight bg-surface px-5 py-3 text-sm font-semibold text-foreground focus-visible:ring-4 focus-visible:ring-accent/40"
+        >
+          Discard draft and open saved sketch
+        </button>
+      </PanelShell>
+    );
+  }
+
   return (
     <SongEditorWorkspace
+      key={arrangementDraftKey(song)}
       song={song}
+      initialDraftSections={draft?.sections}
       onSaveArrangement={async (sections) => {
-        const savedSong = await saveSongArrangement(token, song.id, sections);
-
-        setSong(savedSong);
-
-        return savedSong;
+        const save = saveSongArrangement(token, song.id, sections);
+        pendingSaves.set(accountSongKey, save);
+        try {
+          const savedSong = await save;
+          acknowledgeArrangementSave(song, sections, savedSong);
+          setSong(savedSong);
+          return savedSong;
+        } finally {
+          if (pendingSaves.get(accountSongKey) === save) {
+            pendingSaves.delete(accountSongKey);
+          }
+        }
       }}
     />
   );
