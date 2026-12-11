@@ -1297,6 +1297,18 @@ export function SongEditorWorkspace({
         </div>
       ) : null}
 
+      {song.notes.trim() && (
+        <section
+          aria-label="Notes / lyrics"
+          className="rounded-[1.5rem] border border-highlight/80 bg-surface p-5"
+        >
+          <h2 className="text-lg font-semibold text-foreground">Notes / lyrics</h2>
+          <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-6 text-foreground/80">
+            {song.notes}
+          </p>
+        </section>
+      )}
+
       <PanelShell
         eyebrow="Structure Builder"
         title="Define the section flow"
