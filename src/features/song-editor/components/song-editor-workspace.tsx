@@ -1654,12 +1654,12 @@ export function SongEditorWorkspace({
           </PanelShell>
 
           <PanelShell
-            title="Melodic note sketch"
+            title="Melody"
             className={cn(
               mobileView === "melody" ? "block" : "hidden",
               "lg:block",
             )}
-            bodyClassName="space-y-5"
+            bodyClassName="space-y-5 max-sm:px-[min(1.25rem,20px)]"
           >
             <MelodyLaneEditor
               sectionId={activeSection.id}
