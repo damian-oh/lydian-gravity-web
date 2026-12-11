@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
@@ -187,6 +188,18 @@ export function MelodyLaneEditor({
   const gridHeight = pitchCount * rowHeight;
   const selectedNote =
     melodicNotes.find((note) => note.id === selectedNoteId) ?? null;
+
+  function handleNoteKeyDown(event: ReactKeyboardEvent, note: MelodicNoteModel | null) {
+    if (
+      event.target === event.currentTarget &&
+      note &&
+      (event.key === "Delete" || event.key === "Backspace")
+    ) {
+      event.preventDefault();
+      onRemoveNote(note.id);
+    }
+  }
+
   const selectedGravity =
     selectedNote && gravityByNoteId.has(selectedNote.id)
       ? (gravityByNoteId.get(selectedNote.id) ?? null)
@@ -215,37 +228,6 @@ export function MelodyLaneEditor({
     );
     setScrollTop(scroller.scrollTop);
   }, [beatWidth, melodicNotes, sectionId, selectedNote]);
-
-  useEffect(() => {
-    if (!selectedNote) {
-      return;
-    }
-
-    const selectedNoteIdForKeyboard = selectedNote.id;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      const activeElement = document.activeElement;
-
-      if (
-        activeElement instanceof HTMLInputElement ||
-        activeElement instanceof HTMLSelectElement ||
-        activeElement instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
-
-      if (event.key === "Delete" || event.key === "Backspace") {
-        event.preventDefault();
-        onRemoveNote(selectedNoteIdForKeyboard);
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [onRemoveNote, selectedNote]);
 
   const gestureActive = gesture !== null;
 
@@ -367,6 +349,7 @@ export function MelodyLaneEditor({
             startBeat: cellToBeat(startCell),
             durationBeats: cellToBeat(endCell - startCell),
           });
+          gridBodyRef.current?.focus({ preventScroll: true });
           break;
         }
         case "move":
@@ -616,6 +599,10 @@ export function MelodyLaneEditor({
 
               <div
                 ref={gridBodyRef}
+                role="group"
+                aria-label="Piano roll"
+                tabIndex={-1}
+                onKeyDown={(event) => handleNoteKeyDown(event, selectedNote)}
                 className={cn(
                   "relative select-none",
                   interactionMode === "draw"
@@ -765,10 +752,16 @@ export function MelodyLaneEditor({
                           height: rowHeight - 4,
                         }}
                       >
-                        <div
-                          role="button"
-                          tabIndex={interactionMode === "select" ? 0 : -1}
-                          className="flex h-full w-full items-center justify-between gap-2 overflow-hidden rounded-[0.95rem] px-3 text-left focus:outline-none"
+                        <button
+                          type="button"
+                          disabled={interactionMode !== "select" || note.id < 0}
+                          aria-pressed={selected}
+                          className="flex h-full w-full items-center justify-between gap-2 overflow-hidden rounded-[0.95rem] px-3 text-left focus-visible:outline-2 focus-visible:outline-foreground"
+                          onClick={() => onSelectNote(note.id)}
+                          onKeyDown={(event) => handleNoteKeyDown(event, note)}
+                          onPointerDownCapture={(event) =>
+                            event.currentTarget.focus({ preventScroll: true })
+                          }
                           onPointerDown={(event) => {
                             if (interactionMode !== "select" || note.id < 0) {
                               return;
@@ -807,43 +800,42 @@ export function MelodyLaneEditor({
                           <span className="shrink-0 text-[0.65rem] font-semibold uppercase tracking-[0.18em] opacity-75">
                             {formatBeatValue(note.durationBeats)}
                           </span>
-                        </div>
-
-                        {interactionMode === "select" && note.id >= 0 ? (
-                          <>
-                            <div
-                              className="absolute inset-y-0 left-0 w-2 cursor-ew-resize rounded-l-[0.95rem] bg-foreground/10"
-                              onPointerDown={(event) => {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                onSelectNote(note.id);
-                                beginGesture({
-                                  kind: "resizeStart",
-                                  noteId: note.id,
-                                  pitch: frame.pitch,
-                                  endCell:
-                                    frame.startCell + frame.durationCells,
-                                  currentStartCell: frame.startCell,
-                                });
-                              }}
-                            />
-                            <div
-                              className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-[0.95rem] bg-foreground/10"
-                              onPointerDown={(event) => {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                onSelectNote(note.id);
-                                beginGesture({
-                                  kind: "resizeEnd",
-                                  noteId: note.id,
-                                  pitch: frame.pitch,
-                                  startCell: frame.startCell,
-                                  currentDurationCells: frame.durationCells,
-                                });
-                              }}
-                            />
-                          </>
-                        ) : null}
+                          {interactionMode === "select" && note.id >= 0 ? (
+                            <>
+                              <span
+                                className="absolute inset-y-0 left-0 w-2 cursor-ew-resize rounded-l-[0.95rem] bg-foreground/10"
+                                onPointerDown={(event) => {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  onSelectNote(note.id);
+                                  beginGesture({
+                                    kind: "resizeStart",
+                                    noteId: note.id,
+                                    pitch: frame.pitch,
+                                    endCell:
+                                      frame.startCell + frame.durationCells,
+                                    currentStartCell: frame.startCell,
+                                  });
+                                }}
+                              />
+                              <span
+                                className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-[0.95rem] bg-foreground/10"
+                                onPointerDown={(event) => {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  onSelectNote(note.id);
+                                  beginGesture({
+                                    kind: "resizeEnd",
+                                    noteId: note.id,
+                                    pitch: frame.pitch,
+                                    startCell: frame.startCell,
+                                    currentDurationCells: frame.durationCells,
+                                  });
+                                }}
+                              />
+                            </>
+                          ) : null}
+                        </button>
                       </div>
                     );
                   })}
