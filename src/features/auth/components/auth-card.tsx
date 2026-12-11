@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { SessionRetry } from "./session-retry";
+
 type AuthCardProps = Readonly<{
   title: string;
   description: string;
@@ -37,6 +39,7 @@ export function AuthCard({
           </header>
 
           <div className="space-y-6">
+            <SessionRetry />
             {status}
             {children}
           </div>

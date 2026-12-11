@@ -27,9 +27,9 @@ import {
   markSignedOut,
   storeAuthToken,
 } from "@/features/auth/lib/auth-token";
-import { setUnauthorizedHandler } from "@/lib/api/api-client";
+import { ApiError, setUnauthorizedHandler } from "@/lib/api/api-client";
 
-type AuthStatus = "loading" | "authenticated" | "anonymous";
+type AuthStatus = "loading" | "authenticated" | "anonymous" | "restore-error";
 
 type AuthContextValue = Readonly<{
   status: AuthStatus;
@@ -95,8 +95,13 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     setStatus("loading");
     try {
       await loadCurrentUser(storedToken, signal);
-    } catch {
-      if (!signal.aborted) logout();
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error instanceof ApiError && error.status === 401) {
+        logout();
+      } else {
+        setStatus("restore-error");
+      }
     }
   }, [beginRequest, loadCurrentUser, logout]);
 
@@ -121,17 +126,26 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const authenticate = useCallback(
     async (requestToken: (signal: AbortSignal) => Promise<AuthToken>) => {
       const signal = beginRequest();
+      let issuedToken = false;
       setStatus("loading");
       try {
         const authToken = await requestToken(signal);
         signal.throwIfAborted();
         storeAuthToken(authToken.access_token);
         clearSignedOutMark();
+        issuedToken = true;
         await loadCurrentUser(authToken.access_token, signal);
         return { ok: true } as const;
       } catch (error) {
-        // A failed login can interrupt the initial check of an older session.
-        if (!signal.aborted) void refreshCurrentUser();
+        if (!signal.aborted) {
+          if (issuedToken) {
+            // The credential is already stored. Retry the profile check using it.
+            setStatus("restore-error");
+          } else {
+            // A failed login can interrupt the initial check of an older session.
+            void refreshCurrentUser();
+          }
+        }
         return { ok: false, message: formatAuthError(error) } as const;
       }
     },
