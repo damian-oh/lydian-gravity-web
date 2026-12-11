@@ -18,13 +18,13 @@ export function LandingAuthNav() {
 
   if (status === "authenticated") {
     return (
-      <nav className="flex items-center gap-3 text-sm font-semibold">
-        <span className="max-w-44 truncate text-foreground/55">
+      <nav className="flex min-w-0 items-center gap-3 text-sm font-semibold">
+        <span className="max-w-44 truncate text-muted">
           {user?.is_demo ? "Demo visitor" : (user?.email ?? null)}
         </span>
         <Link
           href="/library"
-          className="rounded-full bg-accent px-4 py-2 uppercase tracking-[0.16em] text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
+          className="shrink-0 rounded-full bg-accent px-4 py-2 text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
         >
           Open app
         </Link>
@@ -33,16 +33,16 @@ export function LandingAuthNav() {
   }
 
   return (
-    <nav className="flex items-center gap-3 text-sm font-semibold">
+    <nav className="flex items-center gap-2 text-sm font-semibold">
       <Link
         href="/login"
-        className="rounded-full px-4 py-2 text-foreground/70 transition hover:bg-highlight/70 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-highlight/80"
+        className="rounded-full px-3 py-2 text-muted transition hover:bg-highlight hover:text-foreground focus:outline-none focus:ring-4 focus:ring-highlight/80"
       >
-        Login
+        Sign in
       </Link>
       <Link
         href="/register"
-        className="rounded-full bg-accent px-4 py-2 uppercase tracking-[0.16em] text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
+        className="rounded-full bg-accent px-4 py-2 text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
       >
         Register
       </Link>
