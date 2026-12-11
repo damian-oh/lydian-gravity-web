@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { AppShell } from "@/components/layout/app-shell";
+import { SessionRetry } from "@/features/auth/components/session-retry";
 import { hasSignedOutMark } from "@/features/auth/lib/auth-token";
 import { isDemoMode } from "@/features/auth/lib/demo-config";
 import { useAuth } from "@/features/auth/providers/auth-provider";
@@ -57,7 +58,9 @@ export function AuthenticatedAppShell({
     // Include the query string so signing back in restores the full location,
     // not just the pathname.
     const search = searchParams.toString();
-    const next = encodeURIComponent(search ? `${pathname}?${search}` : pathname);
+    const next = encodeURIComponent(
+      search ? `${pathname}?${search}` : pathname,
+    );
     router.replace(`/login?next=${next}`);
   }, [pathname, router, searchParams, startDemoSession, status]);
 
@@ -65,7 +68,11 @@ export function AuthenticatedAppShell({
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
         <div className="rounded-[1.5rem] border border-highlight/80 bg-surface px-5 py-4 text-sm font-semibold text-foreground/72 shadow-[0_24px_70px_-46px_rgba(15,23,42,0.45)]">
-          Checking your session...
+          {status === "restore-error" ? (
+            <SessionRetry />
+          ) : (
+            <span role="status">Checking your session...</span>
+          )}
         </div>
       </main>
     );

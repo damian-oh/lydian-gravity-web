@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { getPianoVoices, type GainPoint } from "./piano-voices";
+
 import type { ChordVoicing } from "@/lib/music/chord-voicing";
 
 export const playbackWaveforms = [
@@ -71,6 +73,8 @@ type UseSectionTransportOptions = Readonly<{
   melodicNotes: readonly PlaybackMelodicNote[];
 }>;
 
+const minimumVoiceSeconds = 0.08;
+
 const noteToSemitone: Readonly<Record<string, number>> = {
   C: 0,
   "B#": 0,
@@ -136,6 +140,23 @@ function clampMasterLevel(level: number) {
   }
 
   return Math.max(0, Math.min(1, level));
+}
+
+export function getPlaybackOffsetBeats(
+  startBeat: number,
+  fromBeat: number,
+  toBeat: number,
+  restoreSustains: boolean,
+) {
+  if (startBeat >= fromBeat && startBeat < toBeat) {
+    return 0;
+  }
+
+  if (restoreSustains && startBeat < fromBeat) {
+    return fromBeat - startBeat;
+  }
+
+  return null;
 }
 
 function stripOctave(noteName: string) {
@@ -286,6 +307,7 @@ export function useSectionTransport({
     const nextBeat = baseCurrentBeat >= safeTotalBeats ? 0 : baseCurrentBeat;
 
     currentBeatRef.current = nextBeat;
+    lastFrameTimeRef.current = null;
     triggeredEventKeysRef.current.clear();
     setCurrentBeat(nextBeat);
     setBoundScopeKey(scopeKey);
@@ -310,11 +332,13 @@ export function useSectionTransport({
       setBoundScopeKey(scopeKey);
       const nextBeat = clampBeat(beat, safeTotalBeats);
 
+      silenceAllVoices();
+      lastFrameTimeRef.current = null;
       currentBeatRef.current = nextBeat;
       triggeredEventKeysRef.current.clear();
       setCurrentBeat(nextBeat);
     },
-    [isCurrentScopeBound, safeTotalBeats, scopeKey],
+    [isCurrentScopeBound, safeTotalBeats, scopeKey, silenceAllVoices],
   );
 
   const toggleLoop = useCallback(() => {
@@ -403,47 +427,27 @@ export function useSectionTransport({
       graph: AudioGraph,
       options: Readonly<{
         frequency: number;
-        startTime: number;
-        durationSeconds: number;
-        peakGain: number;
+        currentTime: number;
+        envelope: readonly GainPoint[];
         destination: AudioNode;
         layers: readonly ToneLayer[];
-        pianoDecay: boolean;
       }>,
     ) => {
       const { context } = graph;
-      const safeDurationSeconds = Math.max(0.08, options.durationSeconds);
-      const peak = Math.max(0.0001, options.peakGain);
+      const startTime = options.currentTime + options.envelope[0].seconds;
+      const endTime =
+        options.currentTime +
+        options.envelope[options.envelope.length - 1].seconds;
       const envelope = context.createGain();
 
-      // Start silent: a GainNode's intrinsic value is 1.0 until its first
-      // scheduled event, and strummed voices schedule that event in the
-      // future — silenceAllVoices must not find a full-gain envelope there.
+      // A strummed voice can start in the future. Keep its gain silent until
+      // its first automation point, including when a seek interrupts it.
       envelope.gain.value = 0.0001;
       envelope.connect(options.destination);
-
-      if (options.pianoDecay) {
-        // Soft attack, fast body decay, quieter tail — a rough piano shape
-        // from one linear and two exponential segments.
-        envelope.gain.setValueAtTime(0.0001, options.startTime);
-        envelope.gain.linearRampToValueAtTime(peak, options.startTime + 0.01);
-        envelope.gain.exponentialRampToValueAtTime(
-          peak * 0.3,
-          options.startTime + safeDurationSeconds * 0.5,
-        );
-        envelope.gain.exponentialRampToValueAtTime(
-          0.0001,
-          options.startTime + safeDurationSeconds,
-        );
-      } else {
-        envelope.gain.setValueAtTime(0.0001, options.startTime);
-        envelope.gain.exponentialRampToValueAtTime(
-          peak,
-          options.startTime + 0.018,
-        );
-        envelope.gain.exponentialRampToValueAtTime(
-          0.0001,
-          options.startTime + safeDurationSeconds,
+      for (const point of options.envelope) {
+        envelope.gain[point.method](
+          point.gain,
+          options.currentTime + point.seconds,
         );
       }
 
@@ -458,21 +462,18 @@ export function useSectionTransport({
         oscillator.type = layer.type;
         oscillator.frequency.setValueAtTime(
           options.frequency * layer.freqRatio,
-          options.startTime,
+          startTime,
         );
 
         if (layer.detuneCents !== 0) {
-          oscillator.detune.setValueAtTime(
-            layer.detuneCents,
-            options.startTime,
-          );
+          oscillator.detune.setValueAtTime(layer.detuneCents, startTime);
         }
 
         layerGain.gain.value = layer.gainRatio / totalGainRatio;
         oscillator.connect(layerGain);
         layerGain.connect(envelope);
-        oscillator.start(options.startTime);
-        oscillator.stop(options.startTime + safeDurationSeconds + 0.03);
+        oscillator.start(startTime);
+        oscillator.stop(endTime + 0.03);
 
         return oscillator;
       });
@@ -487,63 +488,37 @@ export function useSectionTransport({
     [],
   );
 
-  const playChordFrequencies = useCallback(
-    (frequencies: readonly number[], durationSeconds: number) => {
-      if (frequencies.length === 0) {
-        return;
-      }
-
-      const graph = ensureAudioGraph();
-
-      if (!graph) {
-        return;
-      }
-
-      const layers = getChordLayers(waveform);
-      // Equal-power normalization: 1/N over-attenuates dense voicings. The
-      // 0.4 constant keeps the chord bed near the pre-voicing loudness.
-      const peakGain = 0.4 / Math.sqrt(frequencies.length);
-      const sortedFrequencies = [...frequencies].sort((a, b) => a - b);
-      // A low-to-high strum: 12 ms per voice is audible warmth, with the
-      // total spread capped at 50 ms so dense voicings don't lag the beat.
-      const strumStep = Math.min(
-        0.012,
-        0.05 / Math.max(1, sortedFrequencies.length - 1),
-      );
-      const chordStartTime = graph.context.currentTime;
-
-      sortedFrequencies.forEach((frequency, index) => {
-        playVoice(graph, {
-          frequency,
-          startTime: chordStartTime + index * strumStep,
-          durationSeconds,
-          peakGain,
-          destination: graph.chordFilter,
-          layers,
-          pianoDecay: true,
-        });
-      });
-    },
-    [ensureAudioGraph, playVoice, waveform],
-  );
-
-  const playMelodyFrequency = useCallback(
-    (frequency: number, durationSeconds: number) => {
-      const graph = ensureAudioGraph();
-
-      if (!graph) {
-        return;
-      }
-
-      playVoice(graph, {
-        frequency,
-        startTime: graph.context.currentTime,
+  const playPianoNotes = useCallback(
+    (
+      instrument: "chord" | "melody",
+      frequencies: readonly number[],
+      durationSeconds: number,
+      elapsedSeconds: number,
+    ) => {
+      if (!frequencies.length) return;
+      const chord = instrument === "chord";
+      const voices = getPianoVoices(
+        frequencies,
         durationSeconds,
-        peakGain: 0.52,
-        destination: graph.compressor,
-        layers: getMelodyLayers(waveform),
-        pianoDecay: true,
-      });
+        chord ? 0.4 / Math.sqrt(frequencies.length) : 0.52,
+        elapsedSeconds,
+      );
+      if (!voices.length) return;
+
+      const graph = ensureAudioGraph();
+      if (!graph) return;
+      const layers = chord
+        ? getChordLayers(waveform)
+        : getMelodyLayers(waveform);
+      const currentTime = graph.context.currentTime;
+      for (const voice of voices) {
+        playVoice(graph, {
+          ...voice,
+          currentTime,
+          destination: chord ? graph.chordFilter : graph.compressor,
+          layers,
+        });
+      }
     },
     [ensureAudioGraph, playVoice, waveform],
   );
@@ -558,32 +533,44 @@ export function useSectionTransport({
 
       playVoice(graph, {
         frequency,
-        startTime: graph.context.currentTime,
-        durationSeconds: 0.055,
-        peakGain: 0.16,
+        currentTime: graph.context.currentTime,
+        envelope: [
+          { method: "setValueAtTime", gain: 0.0001, seconds: 0 },
+          {
+            method: "exponentialRampToValueAtTime",
+            gain: 0.16,
+            seconds: 0.018,
+          },
+          {
+            method: "exponentialRampToValueAtTime",
+            gain: 0.0001,
+            seconds: minimumVoiceSeconds,
+          },
+        ],
         destination: graph.compressor,
         layers: [
           { type: waveform, freqRatio: 1, detuneCents: 0, gainRatio: 1 },
         ],
-        pianoDecay: false,
       });
     },
     [ensureAudioGraph, playVoice, waveform],
   );
 
   const triggerPlaybackEvents = useCallback(
-    (fromBeat: number, toBeat: number) => {
+    (fromBeat: number, toBeat: number, restoreSustains = false) => {
       const secondsPerBeat = 60 / Math.max(1, tempoBpm) / beatUnitScale;
       const eventKeys = triggeredEventKeysRef.current;
 
-      function isCrossed(startBeat: number) {
-        return startBeat >= fromBeat && startBeat < toBeat;
-      }
-
       chords.forEach((chord) => {
         const eventKey = `chord:${sectionId}:${chord.id}:${chord.startBeat}`;
+        const elapsedBeats = getPlaybackOffsetBeats(
+          chord.startBeat,
+          fromBeat,
+          toBeat,
+          restoreSustains,
+        );
 
-        if (!isCrossed(chord.startBeat) || eventKeys.has(eventKey)) {
+        if (elapsedBeats === null || eventKeys.has(eventKey)) {
           return;
         }
 
@@ -595,23 +582,39 @@ export function useSectionTransport({
                 .map((note) => noteNameToFrequency(note, 3))
                 .filter((frequency): frequency is number => frequency !== null);
 
-        playChordFrequencies(
+        playPianoNotes(
+          "chord",
           frequencies,
-          chord.durationBeats * secondsPerBeat * 0.92,
+          Math.max(
+            minimumVoiceSeconds,
+            chord.durationBeats * secondsPerBeat * 0.92,
+          ),
+          elapsedBeats * secondsPerBeat,
         );
         eventKeys.add(eventKey);
       });
 
       melodicNotes.forEach((note) => {
         const eventKey = `melody:${sectionId}:${note.id}:${note.startBeat}`;
+        const elapsedBeats = getPlaybackOffsetBeats(
+          note.startBeat,
+          fromBeat,
+          toBeat,
+          restoreSustains,
+        );
 
-        if (!isCrossed(note.startBeat) || eventKeys.has(eventKey)) {
+        if (elapsedBeats === null || eventKeys.has(eventKey)) {
           return;
         }
 
-        playMelodyFrequency(
-          midiToFrequency(note.pitch),
-          note.durationBeats * secondsPerBeat * 0.88,
+        playPianoNotes(
+          "melody",
+          [midiToFrequency(note.pitch)],
+          Math.max(
+            minimumVoiceSeconds,
+            note.durationBeats * secondsPerBeat * 0.88,
+          ),
+          elapsedBeats * secondsPerBeat,
         );
         eventKeys.add(eventKey);
       });
@@ -620,7 +623,7 @@ export function useSectionTransport({
         return;
       }
 
-      // Half-open [fromBeat, toBeat), matching isCrossed: beat 0 clicks when
+      // Half-open [fromBeat, toBeat): beat 0 clicks when
       // playback starts from the top, and the section-end boundary is left to
       // the next window (the loop wrap re-enters at beat 0).
       const firstBeat = Math.ceil(fromBeat);
@@ -643,8 +646,7 @@ export function useSectionTransport({
       chords,
       melodicNotes,
       metronomeEnabled,
-      playChordFrequencies,
-      playMelodyFrequency,
+      playPianoNotes,
       playMetronomeTick,
       sectionId,
       tempoBpm,
@@ -666,18 +668,18 @@ export function useSectionTransport({
     // audio scheduling inside a state updater would run twice under
     // StrictMode and is unsafe under the React Compiler.
     function tick(timestamp: number) {
-      if (lastFrameTimeRef.current === null) {
-        lastFrameTimeRef.current = timestamp;
-      }
-
-      const deltaMilliseconds = timestamp - lastFrameTimeRef.current;
+      // The first frame after play or seek restores notes under the playhead
+      // without replaying earlier onsets or metronome clicks.
+      const restoreSustains = lastFrameTimeRef.current === null;
+      const deltaMilliseconds =
+        timestamp - (lastFrameTimeRef.current ?? timestamp);
       lastFrameTimeRef.current = timestamp;
       const deltaBeats = (deltaMilliseconds / 60000) * tempoBpm * beatUnitScale;
       const baseCurrentBeat = clampBeat(currentBeatRef.current, safeTotalBeats);
       const nextBeat = baseCurrentBeat + deltaBeats;
 
       if (nextBeat < safeTotalBeats) {
-        triggerPlaybackEvents(baseCurrentBeat, nextBeat);
+        triggerPlaybackEvents(baseCurrentBeat, nextBeat, restoreSustains);
         currentBeatRef.current = nextBeat;
         setCurrentBeat(nextBeat);
         animationFrameIdRef.current = window.requestAnimationFrame(tick);

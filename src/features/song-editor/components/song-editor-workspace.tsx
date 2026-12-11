@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { PanelShell } from "@/components/ui/panel-shell";
 import { TransportBar } from "@/features/audio-preview/components/transport-bar";
@@ -9,9 +9,11 @@ import {
   useSectionTransport,
   type PlaybackChord,
 } from "@/features/audio-preview/lib/use-section-transport";
-import { useAppShellNavigation } from "@/components/layout/app-shell-navigation";
+import { useArrangementDraft } from "@/features/song-editor/lib/use-arrangement-draft";
 import { ChordPicker } from "@/features/song-editor/components/chord-picker";
 import { MelodyLaneEditor } from "@/features/song-editor/components/melody-lane-editor";
+import { sameArrangementContent } from "@/features/song-editor/lib/arrangement-draft";
+import { unconfirmedSaveMessage } from "@/features/song-editor/lib/save-arrangement";
 import {
   buildChordCatalog,
   formatChordSourceLabel,
@@ -35,9 +37,12 @@ import { voiceProgression } from "@/lib/music/chord-voicing";
 
 type SongEditorWorkspaceProps = Readonly<{
   song: SongSketchModel;
+  initialDraftSections?: readonly SongSectionModel[];
+  hasUnconfirmedSave: boolean;
+  onDiscard: () => void;
   onSaveArrangement: (
     sections: readonly SongSectionModel[],
-  ) => Promise<SongSketchModel>;
+  ) => Promise<boolean>;
 }>;
 
 type TimelineBar = Readonly<{
@@ -482,6 +487,7 @@ function buildSongChordFromCatalogItem(
 
 function ChordSlotCard({
   slot,
+  pickerButtonId,
   masterMode,
   selected,
   pickerOpen,
@@ -493,6 +499,7 @@ function ChordSlotCard({
   style,
 }: Readonly<{
   slot: ChordSlot;
+  pickerButtonId?: string;
   masterMode: string;
   selected: boolean;
   pickerOpen: boolean;
@@ -506,6 +513,7 @@ function ChordSlotCard({
   if (!slot.chord) {
     return (
       <button
+        id={pickerButtonId}
         type="button"
         onClick={onOpenPicker}
         className={cn(
@@ -557,6 +565,7 @@ function ChordSlotCard({
           </p>
         </div>
         <button
+          id={pickerButtonId}
           type="button"
           onClick={onOpenPicker}
           className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
@@ -649,85 +658,108 @@ function ChordPickerMobileSheet({
   onClose: () => void;
   onSelect: (item: ChordCatalogItem) => void;
 }>) {
-  if (!pickerState) {
-    return null;
-  }
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !pickerState) {
+      return;
+    }
+
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const syncViewport = () => {
+      if (desktop.matches) {
+        dialog.close();
+      } else if (!dialog.open) {
+        dialog.showModal();
+      }
+    };
+
+    syncViewport();
+    desktop.addEventListener("change", syncViewport);
+    return () => {
+      desktop.removeEventListener("change", syncViewport);
+      if (dialog.open) {
+        dialog.close();
+        // Adding a chord replaces the original Add button with Change.
+        document
+          .getElementById(`mobile-chord-${pickerState.barIndex}`)
+          ?.focus({ preventScroll: true });
+      }
+    };
+  }, [pickerState]);
 
   return (
-    <div className="lg:hidden">
-      <button
-        type="button"
-        aria-label="Close chord picker"
-        onClick={onClose}
-        className="fixed inset-0 z-40 bg-slate-950/35"
-      />
-      <div className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-hidden rounded-t-[1.8rem] border border-highlight/80 bg-background p-4 shadow-[0_-24px_60px_-32px_rgba(15,23,42,0.75)]">
-        <ChordPicker
-          catalog={catalog}
-          currentChord={currentChord}
-          defaultTab={pickerState.defaultTab}
-          slotLabel={`Bar ${pickerState.barIndex + 1}`}
-          onClose={onClose}
-          onSelect={onSelect}
-        />
-      </div>
-    </div>
+    <dialog
+      ref={dialogRef}
+      aria-label={`Chord picker for bar ${(pickerState?.barIndex ?? 0) + 1}`}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[1.8rem] border border-highlight/80 bg-background text-foreground shadow-[0_-24px_60px_-32px_rgba(15,23,42,0.75)] backdrop:bg-slate-950/35"
+    >
+      {pickerState ? (
+        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <ChordPicker
+            catalog={catalog}
+            currentChord={currentChord}
+            defaultTab={pickerState.defaultTab}
+            slotLabel={`Bar ${pickerState.barIndex + 1}`}
+            onClose={onClose}
+            onSelect={onSelect}
+          />
+        </div>
+      ) : null}
+    </dialog>
   );
 }
 
 export function SongEditorWorkspace({
   song,
+  initialDraftSections,
+  hasUnconfirmedSave,
+  onDiscard,
   onSaveArrangement,
 }: SongEditorWorkspaceProps) {
-  const [sections, setSections] = useState(song.sections);
+  const initialSections = initialDraftSections ?? song.sections;
+  const [sections, setSections] = useState(initialSections);
   const [activeSectionId, setActiveSectionId] = useState(
-    song.sections[0]?.id ?? 0,
+    initialSections[0]?.id ?? 0,
   );
   const [selectedChordId, setSelectedChordId] = useState<number | null>(
-    song.sections[0]?.chords[0]?.id ?? null,
+    initialSections[0]?.chords[0]?.id ?? null,
   );
   const [selectedMelodyNoteId, setSelectedMelodyNoteId] = useState<
     number | null
-  >(song.sections[0]?.melodicNotes[0]?.id ?? null);
+  >(initialSections[0]?.melodicNotes[0]?.id ?? null);
   const [pickerState, setPickerState] = useState<PickerState | null>(null);
   const [mobileView, setMobileView] = useState<"progression" | "melody">(
     "progression",
   );
   const [transportScopeKey, setTransportScopeKey] = useState(0);
-  const [dirty, setDirty] = useState(false);
+  const saveInFlight = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
+  // Even a return to the old baseline is an unsaved edit while a different
+  // snapshot is on its way to the server. Keep it recoverable until the reply.
+  const dirty = useMemo(
+    () =>
+      isSaving ||
+      hasUnconfirmedSave ||
+      !sameArrangementContent(sections, song.sections),
+    [isSaving, hasUnconfirmedSave, sections, song.sections],
+  );
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const { setNavigationGuard } = useAppShellNavigation();
-
-  useEffect(() => {
-    setNavigationGuard(
-      dirty
-        ? {
-            message:
-              "Leave this editor and discard unsaved arrangement changes?",
-          }
-        : null,
-    );
-
-    // The in-app guard can't intercept refresh/close; browsers only honor a
-    // beforeunload prompt, and only with their own generic wording.
-    function handleBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      // Legacy prompt trigger; Safari and older Chromium ignore
-      // preventDefault alone.
-      event.returnValue = "";
-    }
-
-    if (dirty) {
-      window.addEventListener("beforeunload", handleBeforeUnload);
-    }
-
-    return () => {
-      setNavigationGuard(null);
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
-  }, [dirty, setNavigationGuard]);
+  const [lastSaveError, setSaveError] = useState<string | null>(null);
+  useArrangementDraft(song, sections, dirty, onDiscard);
+  const saveError =
+    lastSaveError ??
+    (dirty && hasUnconfirmedSave && !isSaving ? unconfirmedSaveMessage : null);
 
   useEffect(() => {
     setPickerState(null);
@@ -793,22 +825,16 @@ export function SongEditorWorkspace({
   }, [saveMessage]);
 
   const handleSaveArrangement = useCallback(async () => {
+    if (saveInFlight.current || !dirty) return;
+    saveInFlight.current = true;
     setIsSaving(true);
     setSaveError(null);
     setSaveMessage(null);
 
     try {
-      const savedSong = await onSaveArrangement(sections);
-      setSections(savedSong.sections);
-      setActiveSectionId((currentActiveSectionId) =>
-        savedSong.sections.some(
-          (section) => section.id === currentActiveSectionId,
-        )
-          ? currentActiveSectionId
-          : (savedSong.sections[0]?.id ?? 0),
-      );
-      setDirty(false);
-      setSaveMessage("Arrangement saved.");
+      if (await onSaveArrangement(sections)) {
+        setSaveMessage("Arrangement saved.");
+      }
     } catch (error) {
       setSaveError(
         error instanceof Error
@@ -816,9 +842,10 @@ export function SongEditorWorkspace({
           : "Unable to save the arrangement.",
       );
     } finally {
+      saveInFlight.current = false;
       setIsSaving(false);
     }
-  }, [onSaveArrangement, sections]);
+  }, [dirty, onSaveArrangement, sections]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -904,8 +931,7 @@ export function SongEditorWorkspace({
     transportState.currentBeat / activeTimeline.beatsPerBar,
   );
 
-  function markArrangementDirty() {
-    setDirty(true);
+  function clearSaveFeedback() {
     setSaveMessage(null);
     setSaveError(null);
   }
@@ -924,7 +950,7 @@ export function SongEditorWorkspace({
     sectionId: number,
     sectionType: SectionType,
   ) {
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections((currentSections) =>
       reindexSections(
         currentSections.map((section) =>
@@ -935,7 +961,7 @@ export function SongEditorWorkspace({
   }
 
   function handleBarCountChange(sectionId: number, nextBarCount: number) {
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections((currentSections) =>
       reindexSections(
         currentSections.map((section) => {
@@ -980,7 +1006,7 @@ export function SongEditorWorkspace({
       sections.filter((section) => section.id !== sectionId),
     );
 
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections(nextSections);
 
     if (activeSectionId !== sectionId) {
@@ -996,7 +1022,7 @@ export function SongEditorWorkspace({
   }
 
   function handleAddSection(sectionType: SectionType) {
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections((currentSections) => {
       const nextSectionId = getNextSectionId(currentSections);
       const nextSection: SongSectionModel = {
@@ -1082,7 +1108,7 @@ export function SongEditorWorkspace({
       ),
     );
 
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections(nextSections);
     setSelectedChordId(nextChord.id);
     setPickerState(null);
@@ -1117,7 +1143,7 @@ export function SongEditorWorkspace({
       ),
     );
 
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections(nextSections);
     setSelectedChordId(
       removedSelection ? (remainingChords[0]?.id ?? null) : selectedChordId,
@@ -1151,7 +1177,7 @@ export function SongEditorWorkspace({
       ),
     );
 
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections(nextSections);
     setSelectedMelodyNoteId(nextNote.id);
   }
@@ -1160,7 +1186,7 @@ export function SongEditorWorkspace({
     noteId: number,
     next: Pick<MelodicNoteModel, "pitch" | "startBeat" | "durationBeats">,
   ) {
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections((currentSections) =>
       reindexSections(
         currentSections.map((section) => {
@@ -1205,7 +1231,7 @@ export function SongEditorWorkspace({
     const nextSelectedMelodyNoteId =
       selectedMelodyNoteId === noteId ? null : selectedMelodyNoteId;
 
-    markArrangementDirty();
+    clearSaveFeedback();
     setSections((currentSections) =>
       reindexSections(
         currentSections.map((section) => {
@@ -1283,7 +1309,7 @@ export function SongEditorWorkspace({
         </div>
       </header>
 
-      {saveMessage || saveError ? (
+      {(saveMessage && !dirty) || saveError ? (
         <div
           role={saveError ? "alert" : "status"}
           className={cn(
@@ -1296,6 +1322,18 @@ export function SongEditorWorkspace({
           {saveError ?? saveMessage}
         </div>
       ) : null}
+
+      {song.notes.trim() && (
+        <section
+          aria-label="Notes / lyrics"
+          className="rounded-[1.5rem] border border-highlight/80 bg-surface p-5"
+        >
+          <h2 className="text-lg font-semibold text-foreground">Notes / lyrics</h2>
+          <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-6 text-foreground/80">
+            {song.notes}
+          </p>
+        </section>
+      )}
 
       <PanelShell
         eyebrow="Structure Builder"
@@ -1576,6 +1614,7 @@ export function SongEditorWorkspace({
                   <ChordSlotCard
                     key={slot.barIndex}
                     slot={slot}
+                    pickerButtonId={`mobile-chord-${slot.barIndex}`}
                     masterMode={song.masterMode}
                     selected={slot.chord?.id === selectedChord?.id}
                     playing={

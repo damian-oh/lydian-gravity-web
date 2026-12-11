@@ -39,13 +39,17 @@ export async function createAccount(credentials: AuthCredentials) {
   });
 }
 
-export async function requestAccessToken(credentials: AuthCredentials) {
+export async function requestAccessToken(
+  credentials: AuthCredentials,
+  signal?: AbortSignal,
+) {
   const body = new URLSearchParams({
     username: credentials.email,
     password: credentials.password,
   });
 
   return apiFetch<AuthToken>("/auth/login", {
+    signal,
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -54,14 +58,16 @@ export async function requestAccessToken(credentials: AuthCredentials) {
   });
 }
 
-export async function requestDemoSession() {
+export async function requestDemoSession(signal?: AbortSignal) {
   return apiFetch<AuthToken>("/auth/demo-session", {
+    signal,
     method: "POST",
   });
 }
 
-export async function getCurrentUser(token: string) {
+export async function getCurrentUser(token: string, signal?: AbortSignal) {
   return apiFetch<AuthUser>("/users/me", {
+    signal,
     method: "GET",
     token,
   });
