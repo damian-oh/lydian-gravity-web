@@ -28,16 +28,8 @@ type AppShellProps = Readonly<{
 const logoHref = "/library";
 
 const navigationItems = [
-  {
-    href: "/library",
-    label: "Library",
-    description: "Saved sketches",
-  },
-  {
-    href: "/songs/new",
-    label: "New Sketch",
-    description: "Start a new song",
-  },
+  { href: "/library", label: "Library" },
+  { href: "/songs/new", label: "New sketch" },
 ];
 
 function isActivePath(pathname: string, href: string) {
@@ -67,68 +59,6 @@ function normalizePath(href: string) {
     : hrefWithoutQuery;
 }
 
-function NavigationLink({
-  href,
-  label,
-  description,
-  active,
-  compact = false,
-  pill = false,
-  onNavigateAttempt,
-}: Readonly<{
-  href: string;
-  label: string;
-  description: string;
-  active: boolean;
-  compact?: boolean;
-  pill?: boolean;
-  onNavigateAttempt: (href: string) => boolean;
-}>) {
-  function handleNavigate(event: { preventDefault: () => void }) {
-    if (!onNavigateAttempt(href)) {
-      event.preventDefault();
-    }
-  }
-
-  if (pill) {
-    return (
-      <Link
-        href={href}
-        scroll={false}
-        onNavigate={handleNavigate}
-        className={cn(
-          "inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold tracking-[0.08em] transition focus:outline-none focus:ring-4 focus:ring-accent/20",
-          active
-            ? "border-accent/40 bg-accent-soft/75 text-foreground shadow-[0_18px_40px_-28px_rgba(245,158,11,0.8)]"
-            : "border-highlight/80 bg-background/45 text-foreground/72 hover:border-accent/25 hover:bg-background/75 hover:text-foreground",
-        )}
-      >
-        <span>{label}</span>
-      </Link>
-    );
-  }
-
-  return (
-    <Link
-      href={href}
-      scroll={false}
-      onNavigate={handleNavigate}
-      className={cn(
-        "rounded-[1.35rem] border px-4 py-3 transition focus:outline-none focus:ring-4 focus:ring-accent/20",
-        active
-          ? "border-accent/40 bg-accent-soft/70 text-foreground shadow-[0_18px_40px_-28px_rgba(245,158,11,0.8)]"
-          : "border-highlight/80 bg-background/45 text-foreground/72 hover:border-accent/25 hover:bg-background/75 hover:text-foreground",
-        compact ? "min-w-[11rem]" : "block",
-      )}
-    >
-      <div className="space-y-1">
-        <div className="text-sm font-semibold tracking-[0.06em]">{label}</div>
-        <p className="text-sm leading-5 text-muted">{description}</p>
-      </div>
-    </Link>
-  );
-}
-
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -141,7 +71,7 @@ export function AppShell({ children }: AppShellProps) {
   // Demo accounts have a generated address that reads as noise in the header.
   const isDemoUser = user?.is_demo ?? false;
   const accountLabel = isDemoUser ? "Demo visitor" : (user?.email ?? null);
-  const logoutLabel = isDemoUser ? "Exit demo" : "Logout";
+  const logoutLabel = isDemoUser ? "Exit demo" : "Sign out";
 
   function confirmNavigation(href: string) {
     return (
@@ -191,117 +121,71 @@ export function AppShell({ children }: AppShellProps) {
         onCancel={navigation.dismiss}
       />
 
-      {/* overflow-clip (not -hidden) keeps the decorative orbs clipped without
-          creating a scroll container, which would break position: sticky for
-          descendants like the editor's theory sidebar. */}
-      <div className="relative min-h-screen overflow-clip bg-background text-foreground">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(245,158,11,0.16),_transparent_30%)] dark:bg-[radial-gradient(circle_at_top,_rgba(251,191,36,0.14),_transparent_28%)]" />
-        <div className="absolute left-[-10rem] top-16 h-72 w-72 rounded-full bg-highlight/55 blur-3xl" />
-        <div className="absolute bottom-[-8rem] right-[-5rem] h-80 w-80 rounded-full bg-accent/15 blur-3xl" />
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-highlight to-transparent" />
-
-        <div className="relative mx-auto min-h-screen w-full max-w-[96rem] px-4 py-4 sm:px-6 lg:px-8 xl:px-10">
-          <div className="flex min-h-[calc(100vh-2rem)] min-w-0 flex-col rounded-[2rem] border border-highlight/80 bg-surface/82 shadow-[0_36px_90px_-50px_rgba(15,23,42,0.45)] backdrop-blur-xl">
-            <header className="hidden border-b border-highlight/70 px-8 py-6 lg:block xl:px-10">
-              <div className="flex flex-wrap items-center justify-between gap-6">
-                <div className="max-w-3xl space-y-3">
-                  <Link
-                    href={logoHref}
-                    onNavigate={(event) => {
-                      if (!confirmNavigation(logoHref)) {
-                        event.preventDefault();
-                      }
-                    }}
-                    className="inline-flex w-fit items-center gap-3 rounded-full border border-highlight/80 bg-background/60 px-3 py-2 text-sm font-semibold tracking-[0.28em] text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
-                  >
-                    LYDIAN GRAVITY
-                  </Link>
-
-                  <div className="space-y-1">
-                    <p className="text-xs font-semibold uppercase tracking-[0.26em] text-foreground/45">
-                      Songwriting Workspace
-                    </p>
-                    <p className="text-sm leading-6 text-muted">
-                      Sketch sections, place chords, and draw melodies.
-                    </p>
-                  </div>
-                </div>
-
-                <nav className="flex flex-wrap items-center justify-end gap-3">
-                  {navigationItems.map((item) => (
-                    <NavigationLink
-                      key={item.href}
-                      {...item}
-                      active={isActivePath(pathname, item.href)}
-                      onNavigateAttempt={confirmNavigation}
-                      pill
-                    />
-                  ))}
-                  <div className="flex items-center gap-2 rounded-full border border-highlight/80 bg-background/45 px-3 py-2">
-                    {isDemoUser ? (
-                      <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-foreground/72">
-                        Demo
-                      </span>
-                    ) : null}
-                    <span className="max-w-44 truncate text-sm font-semibold text-foreground/70">
-                      {accountLabel}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="rounded-full border border-highlight/80 bg-surface px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-foreground/65 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
-                    >
-                      {logoutLabel}
-                    </button>
-                  </div>
-                </nav>
-              </div>
-            </header>
-
-            <header className="border-b border-highlight/70 px-4 py-4 sm:px-6 lg:hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <Link
-                    href={logoHref}
-                    onNavigate={(event) => {
-                      if (!confirmNavigation(logoHref)) {
-                        event.preventDefault();
-                      }
-                    }}
-                    className="inline-flex w-fit items-center gap-2 text-xs font-semibold tracking-[0.24em] text-foreground/55 transition hover:text-foreground focus:outline-none focus:underline"
-                  >
-                    LYDIAN GRAVITY
-                  </Link>
-                  <p className="text-sm text-muted">
-                    {accountLabel ?? "Library, setup, and editor views."}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="rounded-full border border-highlight/80 bg-background/45 px-3 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-foreground/65 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
-                >
-                  {logoutLabel}
-                </button>
-              </div>
-
-              <nav className="-mx-1 mt-4 flex gap-3 overflow-x-auto px-1 pb-1">
-                {navigationItems.map((item) => (
-                  <NavigationLink
-                    key={item.href}
-                    {...item}
-                    active={isActivePath(pathname, item.href)}
-                    compact
-                    onNavigateAttempt={confirmNavigation}
-                  />
-                ))}
-              </nav>
-            </header>
-
-            <div className="flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-10 lg:py-8 xl:px-12">
-              {children}
+      <div className="mx-auto min-h-screen w-full max-w-[96rem] sm:px-6 sm:py-4 lg:px-8 xl:px-10">
+        <div className="min-h-screen bg-surface sm:min-h-[calc(100vh-2rem)] sm:rounded-[2rem] sm:border sm:border-highlight">
+          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-highlight px-4 py-4 sm:px-6 md:grid-cols-[auto_1fr_auto] md:gap-6 lg:px-10 xl:px-12">
+            <div>
+              <Link
+                href={logoHref}
+                onNavigate={(event) => {
+                  if (!confirmNavigation(logoHref)) {
+                    event.preventDefault();
+                  }
+                }}
+                className="rounded text-lg font-semibold tracking-tight underline-offset-4 focus:outline-none focus:ring-4 focus:ring-accent/20 focus-visible:underline"
+              >
+                Lydian Gravity
+              </Link>
+              <p className="truncate text-sm text-muted md:hidden">
+                {accountLabel}
+              </p>
             </div>
-          </div>
+
+            <nav className="col-span-2 row-start-2 flex flex-wrap gap-2 md:col-span-1 md:row-auto">
+              {navigationItems.map(({ href, label }) => {
+                const active = isActivePath(pathname, href);
+
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    scroll={false}
+                    aria-current={active ? "page" : undefined}
+                    onNavigate={(event) => {
+                      if (!confirmNavigation(href)) {
+                        event.preventDefault();
+                      }
+                    }}
+                    className={cn(
+                      "rounded-full border px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/20",
+                      active
+                        ? "border-accent/40 bg-accent-soft text-foreground"
+                        : "border-transparent text-muted hover:bg-background hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="flex items-center gap-3">
+              <span className="hidden max-w-44 truncate text-sm text-muted md:block">
+                {accountLabel}
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-full border border-highlight px-4 py-2 text-sm font-semibold text-muted transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
+              >
+                {logoutLabel}
+              </button>
+            </div>
+          </header>
+
+          <main className="px-4 py-5 sm:px-6 sm:py-6 lg:px-10 lg:py-8 xl:px-12">
+            {children}
+          </main>
         </div>
       </div>
     </AppShellNavigationContext.Provider>

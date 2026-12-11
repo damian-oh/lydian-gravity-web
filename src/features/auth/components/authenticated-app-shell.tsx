@@ -67,7 +67,7 @@ export function AuthenticatedAppShell({
   if (status !== "authenticated") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
-        <div className="rounded-[1.5rem] border border-highlight/80 bg-surface px-5 py-4 text-sm font-semibold text-foreground/72 shadow-[0_24px_70px_-46px_rgba(15,23,42,0.45)]">
+        <div className="rounded-[1.5rem] border border-highlight bg-surface px-5 py-4 text-sm font-medium text-muted">
           {status === "restore-error" ? (
             <SessionRetry />
           ) : (

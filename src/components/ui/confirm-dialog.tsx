@@ -15,13 +15,6 @@ type ConfirmDialogProps = Readonly<{
   onCancel: () => void;
 }>;
 
-/**
- * Confirmation modal built on the native <dialog> element. showModal() puts
- * the dialog in the browser top layer, which escapes the app shell's
- * backdrop-blur containing block (position: fixed would render inside the
- * shell card instead of over the viewport) and gives us Esc handling and
- * focus containment for free.
- */
 export function ConfirmDialog({
   open,
   title,
@@ -56,9 +49,9 @@ export function ConfirmDialog({
         event.preventDefault();
         onCancel();
       }}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-[1.75rem] border border-highlight/80 bg-surface p-6 text-foreground shadow-[0_36px_90px_-50px_rgba(15,23,42,0.6)] backdrop:bg-slate-950/45 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-[1.75rem] border border-highlight bg-surface p-6 text-foreground shadow-lg backdrop:bg-slate-950/45"
     >
-      <h2 className="text-lg font-semibold tracking-tight text-foreground">
+      <h2 className="text-lg font-semibold tracking-tight wrap-anywhere">
         {title}
       </h2>
       <p className="mt-2 text-sm leading-6 text-muted">{message}</p>
@@ -67,7 +60,7 @@ export function ConfirmDialog({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-full border border-highlight/80 bg-surface px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/72 transition hover:bg-accent-soft focus:outline-none focus:ring-4 focus:ring-accent/20"
+          className="rounded-full border border-highlight bg-surface px-4 py-2.5 text-sm font-semibold text-muted transition hover:bg-accent-soft focus:outline-none focus:ring-4 focus:ring-accent/20"
         >
           {cancelLabel}
         </button>
@@ -75,7 +68,7 @@ export function ConfirmDialog({
           type="button"
           onClick={onConfirm}
           className={cn(
-            "rounded-full px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] transition focus:outline-none focus:ring-4",
+            "rounded-full px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-4",
             destructive
               ? "border border-rose-500/25 bg-rose-500/10 text-rose-950 hover:brightness-95 focus:ring-rose-500/20 dark:text-rose-100"
               : "bg-accent text-slate-950 hover:brightness-105 focus:ring-accent/25",
