@@ -13,6 +13,7 @@ import { useArrangementDraft } from "@/features/song-editor/lib/use-arrangement-
 import { ChordPicker } from "@/features/song-editor/components/chord-picker";
 import { MelodyLaneEditor } from "@/features/song-editor/components/melody-lane-editor";
 import { sameArrangementContent } from "@/features/song-editor/lib/arrangement-draft";
+import { unconfirmedSaveMessage } from "@/features/song-editor/lib/save-arrangement";
 import {
   buildChordCatalog,
   formatChordSourceLabel,
@@ -37,9 +38,10 @@ import { voiceProgression } from "@/lib/music/chord-voicing";
 type SongEditorWorkspaceProps = Readonly<{
   song: SongSketchModel;
   initialDraftSections?: readonly SongSectionModel[];
+  hasUnconfirmedSave: boolean;
   onSaveArrangement: (
     sections: readonly SongSectionModel[],
-  ) => Promise<SongSketchModel>;
+  ) => Promise<boolean>;
 }>;
 
 type TimelineBar = Readonly<{
@@ -720,6 +722,7 @@ function ChordPickerMobileSheet({
 export function SongEditorWorkspace({
   song,
   initialDraftSections,
+  hasUnconfirmedSave,
   onSaveArrangement,
 }: SongEditorWorkspaceProps) {
   const initialSections = initialDraftSections ?? song.sections;
@@ -738,14 +741,23 @@ export function SongEditorWorkspace({
     "progression",
   );
   const [transportScopeKey, setTransportScopeKey] = useState(0);
+  const saveInFlight = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
+  // Even a return to the old baseline is an unsaved edit while a different
+  // snapshot is on its way to the server. Keep it recoverable until the reply.
   const dirty = useMemo(
-    () => !sameArrangementContent(sections, song.sections),
-    [sections, song.sections],
+    () =>
+      isSaving ||
+      hasUnconfirmedSave ||
+      !sameArrangementContent(sections, song.sections),
+    [isSaving, hasUnconfirmedSave, sections, song.sections],
   );
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [lastSaveError, setSaveError] = useState<string | null>(null);
   useArrangementDraft(song, sections, dirty);
+  const saveError =
+    lastSaveError ??
+    (dirty && hasUnconfirmedSave && !isSaving ? unconfirmedSaveMessage : null);
 
   useEffect(() => {
     setPickerState(null);
@@ -811,21 +823,16 @@ export function SongEditorWorkspace({
   }, [saveMessage]);
 
   const handleSaveArrangement = useCallback(async () => {
+    if (saveInFlight.current || !dirty) return;
+    saveInFlight.current = true;
     setIsSaving(true);
     setSaveError(null);
     setSaveMessage(null);
 
     try {
-      const savedSong = await onSaveArrangement(sections);
-      setSections(savedSong.sections);
-      setActiveSectionId((currentActiveSectionId) =>
-        savedSong.sections.some(
-          (section) => section.id === currentActiveSectionId,
-        )
-          ? currentActiveSectionId
-          : (savedSong.sections[0]?.id ?? 0),
-      );
-      setSaveMessage("Arrangement saved.");
+      if (await onSaveArrangement(sections)) {
+        setSaveMessage("Arrangement saved.");
+      }
     } catch (error) {
       setSaveError(
         error instanceof Error
@@ -833,9 +840,10 @@ export function SongEditorWorkspace({
           : "Unable to save the arrangement.",
       );
     } finally {
+      saveInFlight.current = false;
       setIsSaving(false);
     }
-  }, [onSaveArrangement, sections]);
+  }, [dirty, onSaveArrangement, sections]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {

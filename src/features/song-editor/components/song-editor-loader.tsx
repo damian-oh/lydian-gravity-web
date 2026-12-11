@@ -1,27 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { PanelShell } from "@/components/ui/panel-shell";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import {
-  acknowledgeArrangementSave,
   arrangementDraftKey,
   clearSongArrangementDraft,
   readArrangementDraft,
 } from "@/features/song-editor/lib/arrangement-draft";
-import {
-  getSong,
-  saveSongArrangement,
-} from "@/features/song-editor/lib/song-api";
+import { saveArrangement } from "@/features/song-editor/lib/save-arrangement";
+import { getSong } from "@/features/song-editor/lib/song-api";
 import type { SongSketchModel } from "@/features/song-editor/lib/song-model";
 
 import { SongEditorWorkspace } from "./song-editor-workspace";
 
 // Reopening a sketch during an earlier editor's PUT must read the committed
 // version before comparing the server arrangement to a recovered draft.
-const pendingSaves = new Map<string, Promise<SongSketchModel>>();
+const pendingSaves = new Map<string, ReturnType<typeof saveArrangement>>();
 
 export function SongEditorLoader({ songId }: Readonly<{ songId: string }>) {
   const { token, user } = useAuth();
@@ -52,6 +49,13 @@ function EditorForSong({
     "loading",
   );
   const [error, setError] = useState<string | null>(null);
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -145,7 +149,7 @@ function EditorForSong({
           type="button"
           onClick={() => {
             clearSongArrangementDraft(song);
-            setDraft({ ...draft, conflict: false });
+            setDraft({ ...draft, conflict: false, pending: null });
           }}
           className="rounded-full bg-accent px-5 py-3 text-sm font-semibold text-slate-950 focus-visible:ring-4 focus-visible:ring-accent/40"
         >
@@ -170,14 +174,17 @@ function EditorForSong({
       key={arrangementDraftKey(song)}
       song={song}
       initialDraftSections={draft?.sections}
+      hasUnconfirmedSave={Boolean(draft?.pending)}
       onSaveArrangement={async (sections) => {
-        const save = saveSongArrangement(token, song.id, sections);
+        const save = saveArrangement(token, song, sections, () => active.current);
         pendingSaves.set(accountSongKey, save);
         try {
-          const savedSong = await save;
-          acknowledgeArrangementSave(song, sections, savedSong);
-          setSong(savedSong);
-          return savedSong;
+          const result = await save;
+          if (!active.current || !result) return false;
+          setSong(result.song);
+          setDraft(result.draft);
+          if (result.error) throw new Error(result.error);
+          return !result.draft?.conflict;
         } finally {
           if (pendingSaves.get(accountSongKey) === save) {
             pendingSaves.delete(accountSongKey);

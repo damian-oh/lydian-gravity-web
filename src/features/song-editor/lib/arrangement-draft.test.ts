@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  abandonArrangementSave,
   acknowledgeArrangementSave,
   arrangementBaseline,
   arrangementDraftKey,
+  beginArrangementSave,
   clearArrangementDraft,
   clearSongArrangementDraft,
+  getPendingArrangementSave,
+  isCurrentArrangementSave,
   readArrangementDraft,
   sameArrangementContent,
   writeArrangementDraft,
@@ -76,11 +80,88 @@ describe("arrangement draft recovery", () => {
       entries.set(key, JSON.stringify({ base, sections: edited }));
       const draft = readArrangementDraft(renamed);
       expect(draft?.conflict).toBe(false);
+      expect(draft?.pending).toBeNull();
       expect(draft?.sections[0].totalBeats).toBe(32);
       expect(JSON.parse(entries.get(key)!).base).toBe(
         arrangementBaseline(renamed),
       );
     }
+  });
+
+  it("retains an uncertain revert until verification observes the submitted content", () => {
+    const id = beginArrangementSave(demoSong, edited);
+    writeArrangementDraft(
+      key,
+      arrangementBaseline(demoSong),
+      demoSong.sections,
+    );
+    const oldServer = readArrangementDraft(demoSong);
+    expect(oldServer?.pending?.id).toBe(id);
+    expect(oldServer?.conflict).toBe(false);
+
+    const confirmed = { ...demoSong, sections: edited };
+    const verified = readArrangementDraft(confirmed);
+    expect(verified?.pending).toBeNull();
+    expect(verified?.conflict).toBe(false);
+    expect(sameArrangementContent(verified!.sections, demoSong.sections)).toBe(
+      true,
+    );
+    expect(getPendingArrangementSave(confirmed)).toBeNull();
+  });
+
+  it("keeps an unexpected server arrangement available for conflict resolution", () => {
+    const id = beginArrangementSave(demoSong, edited);
+    const changed = edited.map((section) => ({ ...section, totalBeats: 64 }));
+    const draft = readArrangementDraft({ ...demoSong, sections: changed });
+    expect(draft?.conflict).toBe(true);
+    expect(draft?.pending?.id).toBe(id);
+    expect(draft?.sections[0].totalBeats).toBe(32);
+  });
+
+  it("rejects an obsolete acknowledgement and restores the previous uncertain marker after a rejected retry", () => {
+    const first = beginArrangementSave(demoSong, edited);
+    const previousPending = getPendingArrangementSave(demoSong);
+    writeArrangementDraft(
+      key,
+      arrangementBaseline(demoSong),
+      demoSong.sections,
+    );
+    const retry = beginArrangementSave(demoSong, demoSong.sections);
+    // This server snapshot already matched the retry before it began.
+    expect(readArrangementDraft(demoSong)?.pending?.id).toBe(retry);
+    expect(isCurrentArrangementSave(demoSong, first)).toBe(false);
+    expect(
+      acknowledgeArrangementSave(
+        demoSong,
+        edited,
+        { ...demoSong, sections: edited },
+        first,
+      ),
+    ).toBe(false);
+    expect(abandonArrangementSave(demoSong, first)).toBe(false);
+    expect(isCurrentArrangementSave(demoSong, retry)).toBe(true);
+    expect(abandonArrangementSave(demoSong, retry, previousPending)).toBe(true);
+    expect(isCurrentArrangementSave(demoSong, first)).toBe(true);
+    const draft = readArrangementDraft(demoSong);
+    expect(sameArrangementContent(draft!.sections, demoSong.sections)).toBe(
+      true,
+    );
+    expect(draft?.pending?.id).toBe(first);
+  });
+
+  it("preserves edits made during retry preflight and the new operation's baseline", () => {
+    const server = { ...demoSong, sections: edited };
+    const submitted = edited.map((section) => ({ ...section, totalBeats: 48 }));
+    const latest = edited.map((section) => ({ ...section, totalBeats: 64 }));
+    writeArrangementDraft(key, arrangementBaseline(demoSong), latest);
+    beginArrangementSave(server, submitted);
+    // A render still holds the pre-preflight song while persisting another edit.
+    writeArrangementDraft(key, arrangementBaseline(demoSong), latest);
+    expect(readArrangementDraft(server)?.conflict).toBe(false);
+    const verified = readArrangementDraft({ ...demoSong, sections: submitted });
+    expect(verified?.sections[0].totalBeats).toBe(64);
+    expect(verified?.pending).toBeNull();
+    expect(verified?.conflict).toBe(false);
   });
 
   it("isolates a new song using the same database ID", () => {
@@ -141,14 +222,14 @@ describe("arrangement draft recovery", () => {
   });
 
   it("preserves a revert to the pre-save content while a different snapshot is saving", () => {
-    writeArrangementDraft(key, arrangementBaseline(demoSong), edited);
+    const id = beginArrangementSave(demoSong, edited);
     writeArrangementDraft(
       key,
       arrangementBaseline(demoSong),
       demoSong.sections,
     );
     const saved = { ...demoSong, updatedAt: "later", sections: edited };
-    acknowledgeArrangementSave(demoSong, edited, saved);
+    acknowledgeArrangementSave(demoSong, edited, saved, id);
     const draft = readArrangementDraft(saved);
     expect(draft?.conflict).toBe(false);
     expect(sameArrangementContent(draft!.sections, demoSong.sections)).toBe(
@@ -157,14 +238,14 @@ describe("arrangement draft recovery", () => {
   });
 
   it("clears a submitted draft if its save returns after the editor unmounts", () => {
-    writeArrangementDraft(key, arrangementBaseline(demoSong), edited);
+    const id = beginArrangementSave(demoSong, edited);
     const saved = { ...demoSong, updatedAt: "later", sections: edited };
-    acknowledgeArrangementSave(demoSong, edited, saved);
+    acknowledgeArrangementSave(demoSong, edited, saved, id);
     expect(readArrangementDraft(saved)).toBeNull();
   });
 
   it("recognizes a committed save even if a reload interrupted its acknowledgement", () => {
-    writeArrangementDraft(key, arrangementBaseline(demoSong), edited);
+    beginArrangementSave(demoSong, edited);
     const reassigned = edited.map((section) => ({
       ...section,
       id: section.id + 100,
@@ -187,13 +268,13 @@ describe("arrangement draft recovery", () => {
   it("rebases later edits on the saved revision without reviving a discarded draft", () => {
     const later = edited.map((section) => ({ ...section, totalBeats: 48 }));
     const saved = { ...demoSong, updatedAt: "later", sections: edited };
-    writeArrangementDraft(key, arrangementBaseline(demoSong), edited);
+    const id = beginArrangementSave(demoSong, edited);
     writeArrangementDraft(key, arrangementBaseline(demoSong), later);
-    acknowledgeArrangementSave(demoSong, edited, saved);
+    acknowledgeArrangementSave(demoSong, edited, saved, id);
     expect(readArrangementDraft(saved)?.conflict).toBe(false);
     expect(readArrangementDraft(saved)?.sections[0].totalBeats).toBe(48);
     clearArrangementDraft(key);
-    acknowledgeArrangementSave(demoSong, edited, saved);
+    acknowledgeArrangementSave(demoSong, edited, saved, id);
     expect(readArrangementDraft(saved)).toBeNull();
   });
 

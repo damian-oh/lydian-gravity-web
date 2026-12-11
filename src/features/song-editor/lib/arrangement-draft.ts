@@ -5,7 +5,15 @@ import {
 } from "./song-model";
 
 type StoredSection = Omit<SongSectionModel, "theory">;
-type Draft = { base: string; sections: readonly StoredSection[] };
+export type PendingArrangementSave = Readonly<{
+  id: string;
+  submitted: string;
+}>;
+type Draft = {
+  base: string;
+  sections: readonly StoredSection[];
+  pending?: PendingArrangementSave;
+};
 type SongIdentity = Pick<SongSketchModel, "userId" | "id" | "createdAt">;
 
 function legacyArrangementDraftKey(song: SongIdentity) {
@@ -129,7 +137,13 @@ export function writeArrangementDraft(
   base: string,
   sections: readonly SongSectionModel[],
 ) {
-  storeDraft(key, { base, sections: sections.map(withoutTheory) });
+  const current = storedDraft(key);
+  // The pending PUT's preflight can be newer than the workspace's song props.
+  storeDraft(key, {
+    base: current?.pending ? current.base : base,
+    sections: sections.map(withoutTheory),
+    pending: current?.pending,
+  });
 }
 
 export function clearArrangementDraft(key: string) {
@@ -154,7 +168,14 @@ function storedDraft(key: string): Draft | null {
       return null;
     }
 
-    return { base: value.base, sections: value.sections };
+    const marker = value.pending;
+    const pending =
+      record(marker) &&
+      typeof marker.id === "string" &&
+      typeof marker.submitted === "string"
+        ? { id: marker.id, submitted: marker.submitted }
+        : undefined;
+    return { base: value.base, sections: value.sections, pending };
   } catch {
     return null;
   }
@@ -199,12 +220,20 @@ export function readArrangementDraft(song: SongSketchModel) {
     }
   }
 
-  if (sameArrangementContent(draft.sections, song.sections)) {
+  if (draft.pending?.submitted === base && draft.base !== base) {
+    // The GET observed the submitted arrangement. Keep any edits made since
+    // submission, now based on the verified server content. A snapshot already
+    // present before the PUT gives no evidence that the request arrived.
+    draft = { base, sections: draft.sections };
+    storeDraft(key, draft);
+  }
+  if (!draft.pending && sameArrangementContent(draft.sections, song.sections)) {
     clearSongArrangementDraft(song);
     return null;
   }
   return {
     conflict: draft.base !== base,
+    pending: draft.pending ?? null,
     sections: draft.sections.map((section) => ({
       ...section,
       theory: emptySectionTheory,
@@ -212,23 +241,74 @@ export function readArrangementDraft(song: SongSketchModel) {
   };
 }
 
+export function getPendingArrangementSave(song: SongIdentity) {
+  return storedDraft(arrangementDraftKey(song))?.pending ?? null;
+}
+
+export function isCurrentArrangementSave(
+  song: SongIdentity,
+  operationId: string,
+) {
+  return getPendingArrangementSave(song)?.id === operationId;
+}
+
+export function beginArrangementSave(
+  song: SongSketchModel,
+  submitted: readonly SongSectionModel[],
+) {
+  const id = crypto.getRandomValues(new Uint32Array(4)).join(".");
+  const key = arrangementDraftKey(song);
+  const latest = storedDraft(key);
+  storeDraft(key, {
+    base: arrangementBaseline(song),
+    // A retry's preflight GET can finish after the user edits the arrangement.
+    sections: latest?.sections ?? submitted.map(withoutTheory),
+    pending: { id, submitted: fingerprint(submitted) },
+  });
+  return id;
+}
+
+export function abandonArrangementSave(
+  song: SongIdentity,
+  operationId: string,
+  priorPending?: PendingArrangementSave | null,
+) {
+  const key = arrangementDraftKey(song);
+  const draft = storedDraft(key);
+  if (!draft || draft.pending?.id !== operationId) return false;
+  if (!priorPending && draft.base === fingerprint(draft.sections)) {
+    clearSongArrangementDraft(song);
+  } else {
+    storeDraft(key, { ...draft, pending: priorPending ?? undefined });
+  }
+  return true;
+}
+
 export function acknowledgeArrangementSave(
   previous: SongSketchModel,
   submitted: readonly SongSectionModel[],
   saved: SongSketchModel,
+  operationId: string,
 ) {
   const key = arrangementDraftKey(previous);
-  if (arrangementDraftKey(saved) !== key) return;
+  if (arrangementDraftKey(saved) !== key) return false;
   const draft = storedDraft(key);
-  if (!draft || draft.base !== arrangementBaseline(previous)) return;
+  if (
+    !draft ||
+    draft.pending?.id !== operationId ||
+    draft.pending.submitted !== fingerprint(submitted)
+  )
+    return false;
 
   if (sameArrangementContent(draft.sections, submitted)) {
     clearSongArrangementDraft(previous);
   } else {
-    // Local editing continued while this request was in flight.
+    // Local editing continued while this request was in flight. Those changes
+    // now build on our own successful save, including any new backend IDs.
     storeDraft(key, {
       sections: draft.sections,
       base: arrangementBaseline(saved),
     });
   }
+  return true;
 }

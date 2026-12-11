@@ -245,6 +245,7 @@ export async function deleteSong(token: string, songId: string) {
 export async function getSong(token: string, songId: string) {
   const response = await apiFetch<ApiSong>(`/songs/${songId}`, {
     method: "GET",
+    cache: "no-store",
     token,
   });
 
