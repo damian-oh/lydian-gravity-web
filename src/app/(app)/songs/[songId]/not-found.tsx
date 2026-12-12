@@ -6,7 +6,6 @@ export default function SongNotFound() {
   return (
     <div className="flex min-h-[70vh] items-center justify-center">
       <PanelShell
-        eyebrow="Unknown Song"
         title="Song not found"
         className="w-full max-w-xl"
         bodyClassName="space-y-4"

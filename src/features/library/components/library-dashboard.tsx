@@ -174,6 +174,7 @@ export function LibraryDashboard() {
     }
   }
 
+  const hasSongs = status === "ready" && songs.length > 0;
   const normalizedQuery = query.trim().toLowerCase();
   const visibleSongs = normalizedQuery
     ? songs.filter((song) => song.title.toLowerCase().includes(normalizedQuery))
@@ -199,46 +200,34 @@ export function LibraryDashboard() {
         }}
       />
 
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-accent">
-            Song Library
-          </p>
-          <div className="space-y-2">
-            <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
-              Library
-            </h1>
-            <p className="max-w-2xl text-base leading-7 text-muted sm:text-lg">
-              Open a saved sketch and pick up where you left off.
-            </p>
-          </div>
-        </div>
-
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+          Library
+        </h1>
         <Link
           href="/songs/new"
           scroll={false}
-          className="rounded-full bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
+          className="rounded-full bg-accent px-5 py-3 text-sm font-semibold text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
         >
-          Create Sketch
+          Create sketch
         </Link>
       </header>
 
       <PanelShell
-        eyebrow="Library Overview"
         title={
-          status === "ready" && songs.length > 0
+          hasSongs
             ? `${songs.length} saved sketch${songs.length === 1 ? "" : "es"}`
-            : "No sketches saved yet"
+            : undefined
         }
         actions={
-          status === "ready" && songs.length > 0 ? (
+          hasSongs ? (
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search sketches..."
+              placeholder="Search sketches"
               aria-label="Search sketches by title"
-              className="w-48 rounded-full border border-highlight/80 bg-background/55 px-4 py-2 text-sm font-semibold text-foreground placeholder:text-foreground/40 focus:border-accent/40 focus:outline-none focus:ring-4 focus:ring-accent/15"
+              className="w-full rounded-full border border-highlight bg-background px-4 py-2 text-sm text-foreground placeholder:text-muted focus:border-accent/40 focus:outline-none focus:ring-4 focus:ring-accent/15 sm:w-56"
             />
           ) : undefined
         }
@@ -254,9 +243,9 @@ export function LibraryDashboard() {
         ) : null}
 
         {status === "loading" ? (
-          <div className="rounded-[1.3rem] border border-highlight/70 bg-background/55 p-5 text-sm font-semibold text-muted">
-            Loading saved sketches...
-          </div>
+          <p role="status" className="text-sm text-muted">
+            Loading sketches…
+          </p>
         ) : status === "error" ? (
           <div
             role="alert"
@@ -265,34 +254,11 @@ export function LibraryDashboard() {
             {error}
           </div>
         ) : songs.length === 0 ? (
-          <div className="rounded-[1.6rem] border border-dashed border-highlight bg-background/40 p-6 sm:p-7">
-            <div className="max-w-xl space-y-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-foreground/45">
-                Next Step
-              </p>
-              <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-                Start a new sketch.
-              </h2>
-              <p className="text-sm leading-7 text-muted sm:text-base">
-                Create a tonal center, mode, tempo, and first section, then save
-                the arrangement from the editor.
-              </p>
-            </div>
-
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                href="/songs/new"
-                scroll={false}
-                className="rounded-full bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
-              >
-                Create Sketch
-              </Link>
-            </div>
-          </div>
+          <p className="text-sm text-muted">No sketches yet.</p>
         ) : visibleSongs.length === 0 ? (
-          <div className="rounded-[1.3rem] border border-highlight/70 bg-background/55 p-5 text-sm font-semibold text-muted">
+          <p role="status" className="text-sm wrap-anywhere text-muted">
             No sketches match &ldquo;{query.trim()}&rdquo;.
-          </div>
+          </p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {visibleSongs.map((song) => {
@@ -301,7 +267,7 @@ export function LibraryDashboard() {
               return (
                 <div
                   key={song.id}
-                  className="flex flex-col rounded-[1.35rem] border border-highlight/80 bg-background/45 p-5 transition hover:border-accent/30 hover:bg-background/70"
+                  className="flex min-w-0 flex-col rounded-[1.35rem] border border-highlight bg-background p-4 transition hover:border-accent/30 sm:p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     {renaming ? (
@@ -325,7 +291,7 @@ export function LibraryDashboard() {
                               cancelRename();
                             }
                           }}
-                          className="w-full rounded-[0.95rem] border border-highlight/80 bg-background/55 px-3 py-2 text-base font-semibold text-foreground focus:border-accent/40 focus:outline-none focus:ring-4 focus:ring-accent/15 disabled:opacity-60"
+                          className="w-full rounded-[0.95rem] border border-highlight bg-surface px-3 py-2 text-base font-semibold text-foreground focus:border-accent/40 focus:outline-none focus:ring-4 focus:ring-accent/15 disabled:opacity-60"
                         />
                         {renameError ? (
                           <p role="alert" className="text-sm text-rose-500">
@@ -337,7 +303,7 @@ export function LibraryDashboard() {
                       <Link
                         href={`/songs/${song.id}`}
                         scroll={false}
-                        className="min-w-0 rounded-[0.95rem] focus:outline-none focus:ring-4 focus:ring-accent/15"
+                        className="min-w-0 max-w-full rounded-[0.95rem] focus:outline-none focus:ring-4 focus:ring-accent/15"
                       >
                         <p className="truncate text-lg font-semibold tracking-tight text-foreground">
                           {song.title}
@@ -348,32 +314,33 @@ export function LibraryDashboard() {
                         </p>
                       </Link>
                     )}
-                    <span className="rounded-full border border-highlight/80 bg-surface px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65">
-                      {song.sectionCount} sections
-                    </span>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <span className="rounded-full border border-highlight/80 bg-surface px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-foreground/65">
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <span className="rounded-full border border-highlight bg-surface px-2 py-1 text-xs font-semibold text-muted sm:px-3">
                       {song.tempoBpm} BPM
                     </span>
-                    <span className="rounded-full border border-highlight/80 bg-surface px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-foreground/65">
+                    <span className="rounded-full border border-highlight bg-surface px-2 py-1 text-xs font-semibold text-muted sm:px-3">
                       {song.timeSignature}
+                    </span>
+                    <span className="rounded-full border border-highlight bg-surface px-2 py-1 text-xs font-semibold text-muted sm:px-3">
+                      {song.sectionCount}{" "}
+                      {song.sectionCount === 1 ? "section" : "sections"}
                     </span>
                   </div>
 
-                  <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/45">
+                  <p className="mt-3 mb-4 text-xs text-muted">
                     Updated {formatDate(song.updatedAt)}
                   </p>
 
-                  <div className="mt-5 flex flex-wrap gap-2 border-t border-highlight/60 pt-4">
+                  <div className="mt-auto flex flex-wrap gap-2 border-t border-highlight pt-4">
                     {renaming ? (
                       <>
                         <button
                           type="button"
                           disabled={renamePending}
                           onClick={() => void commitRename(song)}
-                          className="rounded-full bg-accent px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="rounded-full bg-accent px-2 py-2 text-sm font-semibold sm:px-3 text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {renamePending ? "Saving..." : "Save"}
                         </button>
@@ -381,7 +348,7 @@ export function LibraryDashboard() {
                           type="button"
                           disabled={renamePending}
                           onClick={cancelRename}
-                          className="rounded-full border border-highlight/80 bg-surface px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65 transition hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20 disabled:opacity-50"
+                          className="rounded-full border border-highlight bg-surface px-2 py-2 text-sm font-semibold sm:px-3 text-muted transition hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20 disabled:opacity-50"
                         >
                           Cancel
                         </button>
@@ -391,14 +358,14 @@ export function LibraryDashboard() {
                         <Link
                           href={`/songs/${song.id}`}
                           scroll={false}
-                          className="rounded-full border border-accent/35 bg-accent-soft px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
+                          className="rounded-full border border-accent/35 bg-accent-soft px-2 py-2 text-sm font-semibold sm:px-3 text-foreground transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
                         >
                           Open
                         </Link>
                         <button
                           type="button"
                           onClick={() => beginRename(song)}
-                          className="rounded-full border border-highlight/80 bg-surface px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
+                          className="rounded-full border border-highlight bg-surface px-2 py-2 text-sm font-semibold sm:px-3 text-muted transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
                         >
                           Rename
                         </button>
@@ -408,7 +375,7 @@ export function LibraryDashboard() {
                             setActionError(null);
                             setPendingDelete(song);
                           }}
-                          className="rounded-full border border-rose-500/25 bg-rose-500/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-rose-950 transition hover:brightness-95 focus:outline-none focus:ring-4 focus:ring-rose-500/20 dark:text-rose-100"
+                          className="rounded-full border border-rose-500/25 bg-rose-500/10 px-2 py-2 text-sm font-semibold sm:px-3 text-rose-950 transition hover:brightness-95 focus:outline-none focus:ring-4 focus:ring-rose-500/20 dark:text-rose-100"
                         >
                           Delete
                         </button>

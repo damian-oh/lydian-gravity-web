@@ -1,5 +1,7 @@
 import { useId, type ComponentPropsWithoutRef } from "react";
 
+import { cn } from "@/lib/cn";
+
 type AuthInputFieldProps = Omit<
   ComponentPropsWithoutRef<"input">,
   "className"
@@ -20,41 +22,36 @@ export function AuthInputField({
 }: AuthInputFieldProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const hintId = hint ? `${inputId}-hint` : undefined;
   const errorId = error ? `${inputId}-error` : undefined;
-  const describedBy = [ariaDescribedBy, errorId].filter(Boolean).join(" ");
-  const inputClassName = error
-    ? "w-full rounded-2xl border border-highlight bg-background/75 px-4 py-3 text-base text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60 border-rose-500/70 focus:border-rose-500 focus:ring-rose-500/15"
-    : "w-full rounded-2xl border border-highlight bg-background/75 px-4 py-3 text-base text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60";
+  const describedBy = [ariaDescribedBy, hintId, errorId]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className="space-y-2">
-      {hint ? (
-        <div className="flex items-center justify-between gap-3">
-          <label
-            htmlFor={inputId}
-            className="text-sm font-medium text-foreground/80"
-          >
-            {label}
-          </label>
-          <span className="text-xs font-medium uppercase tracking-[0.22em] text-foreground/45">
-            {hint}
-          </span>
-        </div>
-      ) : (
-        <label
-          htmlFor={inputId}
-          className="text-sm font-medium text-foreground/80"
-        >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <label htmlFor={inputId} className="text-sm font-medium text-foreground">
           {label}
         </label>
-      )}
+        {hint ? (
+          <span id={hintId} className="text-xs text-muted">
+            {hint}
+          </span>
+        ) : null}
+      </div>
 
       <input
         {...inputProps}
         id={inputId}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy || undefined}
-        className={inputClassName}
+        className={cn(
+          "w-full rounded-2xl border bg-background px-4 py-3 text-base text-foreground outline-none transition placeholder:text-muted focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60",
+          error
+            ? "border-rose-500/70 focus:border-rose-500 focus:ring-rose-500/15"
+            : "border-highlight focus:border-accent focus:ring-accent/15",
+        )}
       />
 
       {error ? (

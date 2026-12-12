@@ -136,18 +136,16 @@ export function LoginForm({ nextPath }: Readonly<{ nextPath?: string }>) {
         name="password"
         type="password"
         autoComplete="current-password"
-        placeholder="Enter your password"
         value={values.password}
         onChange={handleChange}
         disabled={isSubmitting}
         minLength={8}
         label="Password"
-        hint="Secure entry"
         error={errors.password}
       />
 
       <AuthPrimaryButton type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Signing In..." : "Sign In"}
+        {isSubmitting ? "Signing in..." : "Sign in"}
       </AuthPrimaryButton>
     </form>
   );

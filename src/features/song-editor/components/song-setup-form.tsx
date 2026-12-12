@@ -46,7 +46,7 @@ const modes = [
 const timeSignatures = ["4/4", "6/8", "3/4", "5/4", "7/8"];
 
 const initialDraft: SetupDraft = {
-  title: "Untitled Sketch",
+  title: "Untitled sketch",
   masterTonalCenter: "C",
   masterMode: "lydian",
   tempoBpm: 112,
@@ -55,7 +55,7 @@ const initialDraft: SetupDraft = {
 };
 
 const inputClassName =
-  "w-full rounded-[1.1rem] border border-highlight/80 bg-background/55 px-4 py-3 text-base text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15";
+  "w-full rounded-[1.1rem] border border-highlight bg-background px-4 py-3 text-base text-foreground outline-none transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent/15";
 const discardDraftMessage =
   "Leave this page and discard the changes to this sketch draft?";
 
@@ -75,16 +75,17 @@ function isDraftDirty(draft: SetupDraft) {
 }
 
 function FieldLabel({
+  htmlFor,
   label,
   hint,
-}: Readonly<{ label: string; hint?: string }>) {
+}: Readonly<{ htmlFor: string; label: string; hint?: string }>) {
   return (
     <div className="mb-2 flex items-center justify-between gap-3">
-      <label className="text-sm font-medium text-foreground/80">{label}</label>
+      <label htmlFor={htmlFor} className="text-sm font-medium">
+        {label}
+      </label>
       {hint ? (
-        <span className="text-xs font-medium uppercase tracking-[0.22em] text-foreground/45">
-          {hint}
-        </span>
+        <span className="text-xs font-medium text-muted">{hint}</span>
       ) : null}
     </div>
   );
@@ -143,171 +144,175 @@ export function SongSetupForm() {
   }
 
   return (
-    <div>
-      <PanelShell
-        eyebrow="Song Sketch Setup"
-        title="Set the tonal identity first"
-        bodyClassName="space-y-5"
-      >
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <FieldLabel label="Title" hint="Required" />
-            <input
-              className={inputClassName}
-              value={draft.title}
-              onChange={(event) => {
-                const nextTitle = event.currentTarget.value;
-
-                setDraft((current) => ({
-                  ...current,
-                  title: nextTitle,
-                }));
-              }}
-              placeholder="Name the sketch"
-            />
-          </div>
-
-          <div>
-            <FieldLabel label="Master tonal center" />
-            <select
-              className={inputClassName}
-              value={draft.masterTonalCenter}
-              onChange={(event) => {
-                const nextTonalCenter = event.currentTarget.value;
-
-                setDraft((current) => ({
-                  ...current,
-                  masterTonalCenter: nextTonalCenter,
-                }));
-              }}
-            >
-              {tonalCenters.map((tonalCenter) => (
-                <option key={tonalCenter} value={tonalCenter}>
-                  {tonalCenter}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <FieldLabel label="Mode" />
-            <select
-              className={inputClassName}
-              value={draft.masterMode}
-              onChange={(event) => {
-                const nextMode = event.currentTarget.value;
-
-                setDraft((current) => ({
-                  ...current,
-                  masterMode: nextMode,
-                }));
-              }}
-            >
-              {modes.map((mode) => (
-                <option key={mode} value={mode}>
-                  {formatModeLabel(mode)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <FieldLabel label="Tempo" hint="20-300 BPM" />
-            <input
-              className={inputClassName}
-              type="number"
-              min={20}
-              max={300}
-              value={draft.tempoBpm}
-              onChange={(event) => {
-                const raw = event.currentTarget.value;
-                const nextTempoBpm = Number(raw);
-
-                // Number("") is 0: a cleared field mid-retype must not
-                // collapse the tempo to the fallback.
-                if (raw.trim() === "" || !Number.isFinite(nextTempoBpm)) {
-                  return;
-                }
-
-                setDraft((current) => ({
-                  ...current,
-                  tempoBpm: nextTempoBpm,
-                }));
-              }}
-            />
-          </div>
-
-          <div>
-            <FieldLabel label="Time signature" />
-            <select
-              className={inputClassName}
-              value={draft.timeSignature}
-              onChange={(event) => {
-                const nextTimeSignature = event.currentTarget.value;
-
-                setDraft((current) => ({
-                  ...current,
-                  timeSignature: nextTimeSignature,
-                }));
-              }}
-            >
-              {timeSignatures.map((timeSignature) => (
-                <option key={timeSignature} value={timeSignature}>
-                  {timeSignature}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <FieldLabel label="Notes / lyrics" hint="Optional" />
-          <textarea
-            className={`${inputClassName} min-h-40 resize-y`}
-            value={draft.notes}
+    <PanelShell bodyClassName="space-y-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <FieldLabel htmlFor="sketch-title" label="Title" hint="Required" />
+          <input
+            id="sketch-title"
+            className={inputClassName}
+            value={draft.title}
             onChange={(event) => {
-              const nextNotes = event.currentTarget.value;
+              const nextTitle = event.currentTarget.value;
 
               setDraft((current) => ({
                 ...current,
-                notes: nextNotes,
+                title: nextTitle,
               }));
             }}
-            placeholder="Lyrics, notes, or harmonic targets"
+            placeholder="Name the sketch"
           />
         </div>
 
-        {submitError ? (
-          <div
-            role="alert"
-            className="rounded-[1rem] border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-900 dark:text-rose-100"
-          >
-            {submitError}
-          </div>
-        ) : null}
+        <div>
+          <FieldLabel htmlFor="sketch-tonal-center" label="Tonal center" />
+          <select
+            id="sketch-tonal-center"
+            className={inputClassName}
+            value={draft.masterTonalCenter}
+            onChange={(event) => {
+              const nextTonalCenter = event.currentTarget.value;
 
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => void handleCreateSketch()}
-            disabled={isSubmitting}
-            className="rounded-full bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isSubmitting ? "Creating..." : "Create Sketch"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (confirmNavigation("/library")) {
-                router.push("/library");
-              }
+              setDraft((current) => ({
+                ...current,
+                masterTonalCenter: nextTonalCenter,
+              }));
             }}
-            className="rounded-full border border-highlight/80 bg-surface px-5 py-3 text-sm font-semibold text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
           >
-            Back to Library
-          </button>
+            {tonalCenters.map((tonalCenter) => (
+              <option key={tonalCenter} value={tonalCenter}>
+                {tonalCenter}
+              </option>
+            ))}
+          </select>
         </div>
-      </PanelShell>
-    </div>
+
+        <div>
+          <FieldLabel htmlFor="sketch-mode" label="Mode" />
+          <select
+            id="sketch-mode"
+            className={inputClassName}
+            value={draft.masterMode}
+            onChange={(event) => {
+              const nextMode = event.currentTarget.value;
+
+              setDraft((current) => ({
+                ...current,
+                masterMode: nextMode,
+              }));
+            }}
+          >
+            {modes.map((mode) => (
+              <option key={mode} value={mode}>
+                {formatModeLabel(mode)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <FieldLabel htmlFor="sketch-tempo" label="Tempo" hint="20–300 BPM" />
+          <input
+            id="sketch-tempo"
+            className={inputClassName}
+            type="number"
+            min={20}
+            max={300}
+            value={draft.tempoBpm}
+            onChange={(event) => {
+              const raw = event.currentTarget.value;
+              const nextTempoBpm = Number(raw);
+
+              // Number("") is 0: a cleared field mid-retype must not
+              // collapse the tempo to the fallback.
+              if (raw.trim() === "" || !Number.isFinite(nextTempoBpm)) {
+                return;
+              }
+
+              setDraft((current) => ({
+                ...current,
+                tempoBpm: nextTempoBpm,
+              }));
+            }}
+          />
+        </div>
+
+        <div>
+          <FieldLabel htmlFor="sketch-time-signature" label="Time signature" />
+          <select
+            id="sketch-time-signature"
+            className={inputClassName}
+            value={draft.timeSignature}
+            onChange={(event) => {
+              const nextTimeSignature = event.currentTarget.value;
+
+              setDraft((current) => ({
+                ...current,
+                timeSignature: nextTimeSignature,
+              }));
+            }}
+          >
+            {timeSignatures.map((timeSignature) => (
+              <option key={timeSignature} value={timeSignature}>
+                {timeSignature}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <FieldLabel
+          htmlFor="sketch-notes"
+          label="Notes / lyrics"
+          hint="Optional"
+        />
+        <textarea
+          id="sketch-notes"
+          className={`${inputClassName} min-h-40 resize-y`}
+          value={draft.notes}
+          onChange={(event) => {
+            const nextNotes = event.currentTarget.value;
+
+            setDraft((current) => ({
+              ...current,
+              notes: nextNotes,
+            }));
+          }}
+          placeholder="Lyrics or ideas"
+        />
+      </div>
+
+      {submitError ? (
+        <div
+          role="alert"
+          className="rounded-[1rem] border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-900 dark:text-rose-100"
+        >
+          {submitError}
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={() => void handleCreateSketch()}
+          disabled={isSubmitting}
+          className="rounded-full bg-accent px-5 py-3 text-sm font-semibold text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isSubmitting ? "Creating..." : "Create sketch"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (confirmNavigation("/library")) {
+              router.push("/library");
+            }
+          }}
+          className="rounded-full border border-highlight/80 bg-surface px-5 py-3 text-sm font-semibold text-muted transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
+        >
+          Back to library
+        </button>
+      </div>
+    </PanelShell>
   );
 }

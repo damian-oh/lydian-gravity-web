@@ -7,7 +7,7 @@ export function AuthTextLink({ children, ...props }: AuthTextLinkProps) {
   return (
     <Link
       {...props}
-      className="font-semibold text-accent transition hover:brightness-110 focus:outline-none focus:underline"
+      className="font-semibold text-foreground underline-offset-4 hover:underline focus:outline-none focus:underline"
     >
       {children}
     </Link>
