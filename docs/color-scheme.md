@@ -70,14 +70,14 @@ Two consequences worth knowing:
 
 ## Usage Rules
 
+- Use solid `bg-background` and `bg-surface` fills with thin `border-highlight` dividers. Reserve shadows for overlays and keep page backgrounds free of decorative gradients and glows.
+- Write interface labels in sentence case with normal letter spacing. Preserve the original case of song titles, lyrics, chord names, and Roman numerals such as `iii7`.
 - Prefer semantic tokens such as `bg-background`, `text-foreground`, `bg-surface`, and `text-muted` over raw palette utilities in app code
 - Reserve `accent` for interactive or musically meaningful emphasis, not for general decoration — it stays meaningful only if it stays rare; reach for `accent-soft` when a tonal fill is enough
 - Use `highlight` for borders and low-emphasis surfaces before introducing additional neutral colors
 - Keep body text and primary headings on `foreground`, and secondary copy on `muted`, unless a component has a documented exception
 - `background` should feel clean and paper-like rather than pure white; `surface` is the pure-white layer that sits on top of it
 - If a component needs a one-off color outside this system, document the reason below
-
-The rule above is the standard, not a description of the current state: 138 raw-palette utility occurrences across 12 files, plus 21 hard-coded `rgba()` literals across 11 files, remain — concentrated in the song editor, theory panel, library dashboard, and app shell. The next section records which of those are sanctioned; anything not listed there should migrate to tokens.
 
 ## Documented Exceptions
 
@@ -105,8 +105,8 @@ Both follow the shape `border-X-500/25…35 bg-X-500/10…18 text-X-950 dark:tex
 
 ### Tolerated, pending tokens
 
-- **`text-slate-950` is the on-accent foreground.** Any `bg-accent` surface pairs with `text-slate-950` for legible contrast in both themes — 12 occurrences across 8 files, including `src/app/page.tsx`, `src/features/auth/components/auth-primary-button.tsx`, and `src/features/library/components/library-dashboard.tsx`. There is no `--on-accent` token, so this is load-bearing: do **not** "clean it up" to `text-foreground`, which would flip to near-invisible in dark mode.
-- **Scrims and shadows use raw literals.** `bg-slate-950/8` for grid shading, `bg-slate-950/35` and `backdrop:bg-slate-950/45` for modal scrims, plus `rgba(15, 23, 42, …)` shadows and inlined `rgba(245, 158, 11, …)` / `rgba(251, 191, 36, …)` accent glows in arbitrary-value classes. The accent literals are the light and dark accent hexes copied by hand, so they do not track `--accent` if it changes.
+- Pair `bg-accent` with `text-slate-950` on buttons and links. It keeps text dark against the amber fill in both themes.
+- The mobile chord picker and confirmation dialog use `backdrop:bg-slate-950/35` and `backdrop:bg-slate-950/45` respectively. The piano roll uses `bg-foreground/8` to distinguish the black keys in both themes.
 
 ## Known Gaps
 

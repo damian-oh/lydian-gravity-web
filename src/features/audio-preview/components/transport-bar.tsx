@@ -126,24 +126,19 @@ export function TransportBar({
   );
 
   return (
-    <section className="overflow-hidden rounded-[1.75rem] border border-highlight/80 bg-surface/85 shadow-[0_24px_70px_-40px_rgba(15,23,42,0.4)] backdrop-blur-xl">
-      <div className="border-b border-highlight/70 px-5 py-4 sm:px-6">
+    <section className="overflow-hidden rounded-[1.75rem] border border-highlight bg-surface">
+      <div className="border-b border-highlight px-[min(1.25rem,20px)] py-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-2">
-            <p className="text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-foreground/45">
-              Transport
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                Current section playback
-              </h2>
-              <span className="rounded-full border border-highlight/80 bg-background/45 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65">
-                {sectionLabel}
-              </span>
-              <span className="rounded-full border border-highlight/80 bg-background/45 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65">
-                {formatStatusLabel(transport.status)}
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">
+              Playback
+            </h2>
+            <span className="rounded-full border border-highlight bg-background px-3 py-1 text-xs font-semibold text-muted">
+              {sectionLabel}
+            </span>
+            <span className="min-w-16 text-sm text-muted">
+              {formatStatusLabel(transport.status)}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -165,18 +160,19 @@ export function TransportBar({
               type="button"
               onClick={actions.stop}
               aria-label="Stop"
-              className="rounded-full border border-highlight/80 bg-background/45 p-2.5 text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
+              className="rounded-full border border-highlight bg-background p-2.5 text-muted transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
             >
               <StopIcon className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={actions.toggleLoop}
+              aria-pressed={transport.loopEnabled}
               className={cn(
-                "rounded-full border px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
+                "rounded-full border px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                 transport.loopEnabled
                   ? "border-accent/35 bg-accent-soft text-foreground"
-                  : "border-highlight/80 bg-background/45 text-foreground/72 hover:border-accent/30 hover:text-foreground",
+                  : "border-highlight bg-background text-muted hover:border-accent/30 hover:text-foreground",
               )}
             >
               Loop
@@ -184,11 +180,12 @@ export function TransportBar({
             <button
               type="button"
               onClick={actions.toggleMetronome}
+              aria-pressed={transport.metronomeEnabled}
               className={cn(
-                "rounded-full border px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
+                "rounded-full border px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                 transport.metronomeEnabled
                   ? "border-accent/35 bg-accent-soft text-foreground"
-                  : "border-highlight/80 bg-background/45 text-foreground/72 hover:border-accent/30 hover:text-foreground",
+                  : "border-highlight bg-background text-muted hover:border-accent/30 hover:text-foreground",
               )}
             >
               Metronome
@@ -197,48 +194,46 @@ export function TransportBar({
         </div>
       </div>
 
-      <div className="space-y-4 px-5 py-5 sm:px-6">
-        <div className="grid gap-3 lg:grid-cols-4">
-          <div className="rounded-[1.15rem] border border-highlight/70 bg-background/45 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-              Position
-            </p>
-            <p className="mt-2 text-sm font-semibold text-foreground">
-              Bar {displayPosition.bar} • Beat {displayPosition.beatInBar}
-            </p>
-          </div>
-          <div className="rounded-[1.15rem] border border-highlight/70 bg-background/45 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-              Duration
-            </p>
-            <p className="mt-2 text-sm font-semibold text-foreground">
-              {transport.barCount} bars • {transport.totalBeats} beats
+      <div className="@container space-y-4 px-[min(1.25rem,20px)] py-5 tabular-nums sm:px-6">
+        <div className="grid grid-cols-1 gap-3 @min-[15rem]:grid-cols-2 lg:@min-[48rem]:grid-cols-4">
+          <div className="rounded-[1.15rem] border border-highlight bg-background px-3 py-3 sm:px-4">
+            <p className="text-xs font-semibold text-muted">Position</p>
+            <p className="mt-1 text-sm font-semibold text-foreground">
+              Bar {displayPosition.bar}
+              <span className="hidden @min-[24rem]:inline"> • </span>
+              <span className="block whitespace-nowrap @min-[24rem]:inline">
+                beat {displayPosition.beatInBar}
+              </span>
             </p>
           </div>
-          <div className="rounded-[1.15rem] border border-highlight/70 bg-background/45 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-              Tempo
+          <div className="rounded-[1.15rem] border border-highlight bg-background px-3 py-3 sm:px-4">
+            <p className="text-xs font-semibold text-muted">Duration</p>
+            <p className="mt-1 text-sm font-semibold text-foreground">
+              {transport.barCount} {transport.barCount === 1 ? "bar" : "bars"}
+              <span className="hidden @min-[24rem]:inline"> • </span>
+              <span className="block @min-[24rem]:inline">
+                {transport.totalBeats} beats
+              </span>
             </p>
-            <p className="mt-2 text-sm font-semibold text-foreground">
+          </div>
+          <div className="rounded-[1.15rem] border border-highlight bg-background px-3 py-3 sm:px-4">
+            <p className="text-xs font-semibold text-muted">Tempo</p>
+            <p className="mt-1 text-sm font-semibold text-foreground">
               {tempoBpm} BPM • {timeSignature}
             </p>
           </div>
-          <div className="rounded-[1.15rem] border border-highlight/70 bg-background/45 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-              Progress
-            </p>
-            <p className="mt-2 text-sm font-semibold text-foreground">
+          <div className="rounded-[1.15rem] border border-highlight bg-background px-3 py-3 sm:px-4">
+            <p className="text-xs font-semibold text-muted">Progress</p>
+            <p className="mt-1 text-sm font-semibold text-foreground">
               {Math.round(transport.progress * 100)}%
             </p>
           </div>
         </div>
 
-        <div className="rounded-[1.25rem] border border-highlight/70 bg-background/45 px-4 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-              Section Playhead
-            </p>
-            <p className="text-sm font-semibold text-muted">
+        <div className="rounded-[1.25rem] border border-highlight bg-background p-4 @max-[11rem]:px-2">
+          <div className="flex flex-col gap-1 @min-[24rem]:flex-row @min-[24rem]:items-center @min-[24rem]:justify-between @min-[24rem]:gap-3">
+            <p className="text-xs font-semibold text-muted">Playhead</p>
+            <p className="text-sm font-semibold text-muted @max-[11rem]:min-h-[2lh]">
               Beat{" "}
               {formatBeatValue(
                 Math.min(transport.currentBeat + 1, transport.totalBeats),
@@ -256,27 +251,26 @@ export function TransportBar({
             onChange={(event) =>
               actions.seek(Number.parseFloat(event.currentTarget.value))
             }
-            className="mt-4 h-2 w-full cursor-pointer accent-[var(--accent)]"
+            className="mt-3 h-2 w-full cursor-pointer accent-[var(--accent)]"
             aria-label="Section playhead"
           />
         </div>
 
         <div className="grid gap-3 lg:grid-cols-2">
-          <div className="rounded-[1.25rem] border border-highlight/70 bg-background/45 px-4 py-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-              Waveform
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
+          <div className="rounded-[1.25rem] border border-highlight bg-background p-4 @max-[11rem]:px-2">
+            <p className="text-xs font-semibold text-muted">Waveform</p>
+            <div className="mt-3 grid grid-cols-1 gap-2 @min-[15rem]:grid-cols-2 sm:flex sm:flex-wrap">
               {playbackWaveforms.map((option) => (
                 <button
                   key={option}
                   type="button"
                   onClick={() => actions.setWaveform(option)}
+                  aria-pressed={transport.waveform === option}
                   className={cn(
                     "rounded-full border px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                     transport.waveform === option
                       ? "border-accent/40 bg-accent-soft text-foreground"
-                      : "border-highlight/80 bg-background/45 text-foreground/72 hover:border-accent/25 hover:text-foreground",
+                      : "border-highlight bg-surface text-muted hover:border-accent/25 hover:text-foreground",
                   )}
                 >
                   {formatWaveformLabel(option)}
@@ -285,11 +279,9 @@ export function TransportBar({
             </div>
           </div>
 
-          <div className="rounded-[1.25rem] border border-highlight/70 bg-background/45 px-4 py-4">
+          <div className="rounded-[1.25rem] border border-highlight bg-background p-4 @max-[11rem]:px-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-                Master Level
-              </p>
+              <p className="text-xs font-semibold text-muted">Master level</p>
               <p className="text-sm font-semibold text-muted">
                 {Math.round(transport.masterLevel * 100)}%
               </p>
@@ -306,7 +298,7 @@ export function TransportBar({
                   Number.parseFloat(event.currentTarget.value),
                 )
               }
-              className="mt-4 h-2 w-full cursor-pointer accent-[var(--accent)]"
+              className="mt-3 h-2 w-full cursor-pointer accent-[var(--accent)]"
               aria-label="Master level"
             />
           </div>

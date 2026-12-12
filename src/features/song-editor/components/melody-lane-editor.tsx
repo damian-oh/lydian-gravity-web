@@ -99,7 +99,8 @@ const minPitch = 24;
 const maxPitch = 107;
 const pitchCount = maxPitch - minPitch + 1;
 const rowHeight = 28;
-const headerHeight = 52;
+// Allow two lines of labels plus the divider when text is enlarged.
+const headerHeight = "max(52px, 2rem + 1px)";
 const snapDivisionsPerBeat = 4;
 const beatWidthLevels = [56, 72, 88] as const;
 
@@ -171,6 +172,7 @@ export function MelodyLaneEditor({
   const [gesture, setGesture] = useState<MelodyGesture | null>(null);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
   const gridBodyRef = useRef<HTMLDivElement | null>(null);
   // pointerup can fire before the re-render from the last pointermove commits,
   // so the committed gesture lives in a ref and state only drives the preview.
@@ -207,8 +209,9 @@ export function MelodyLaneEditor({
 
   useEffect(() => {
     const scroller = scrollRef.current;
+    const header = headerRef.current;
 
-    if (!scroller) {
+    if (!scroller || !header) {
       return;
     }
 
@@ -216,17 +219,32 @@ export function MelodyLaneEditor({
       selectedNote ?? melodicNotes[Math.floor(melodicNotes.length / 2)] ?? null;
     const focusPitch = focusNote?.pitch ?? 60;
     const focusBeat = focusNote?.startBeat ?? 0;
-    const contentViewportHeight = scroller.clientHeight - headerHeight;
+    const centerNote = () => {
+      const contentViewportHeight = scroller.clientHeight - header.offsetHeight;
+      scroller.scrollTop = Math.max(
+        0,
+        getPitchTop(focusPitch) - contentViewportHeight / 2 + rowHeight / 2,
+      );
+      scroller.scrollLeft = Math.max(
+        0,
+        focusBeat * beatWidth - scroller.clientWidth / 3,
+      );
+      setScrollTop(scroller.scrollTop);
+    };
 
-    scroller.scrollTop = Math.max(
-      0,
-      getPitchTop(focusPitch) - contentViewportHeight / 2 + rowHeight / 2,
-    );
-    scroller.scrollLeft = Math.max(
-      0,
-      focusBeat * beatWidth - scroller.clientWidth / 3,
-    );
-    setScrollTop(scroller.scrollTop);
+    if (scroller.clientHeight) {
+      centerNote();
+      return;
+    }
+
+    // The mobile Melody tab mounts hidden. Wait for its first visible layout.
+    const observer = new ResizeObserver(() => {
+      if (!scroller.clientHeight) return;
+      observer.disconnect();
+      centerNote();
+    });
+    observer.observe(scroller);
+    return () => observer.disconnect();
   }, [beatWidth, melodicNotes, sectionId, selectedNote]);
 
   const gestureActive = gesture !== null;
@@ -497,7 +515,7 @@ export function MelodyLaneEditor({
                 "rounded-full border px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                 interactionMode === option.key
                   ? "border-accent/35 bg-accent-soft text-foreground"
-                  : "border-highlight/80 bg-surface text-foreground/72 hover:border-accent/25 hover:text-foreground",
+                  : "border-highlight/80 bg-surface text-muted hover:border-accent/25 hover:text-foreground",
               )}
             >
               {option.label}
@@ -506,8 +524,8 @@ export function MelodyLaneEditor({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65">
-            Snap 1/4 Beat
+          <span className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold text-muted">
+            Snap 1/4 beat
           </span>
           <button
             type="button"
@@ -517,7 +535,7 @@ export function MelodyLaneEditor({
               )
             }
             disabled={zoomIndex === 0}
-            className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/72 transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold text-muted transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
             Zoom -
           </button>
@@ -529,20 +547,23 @@ export function MelodyLaneEditor({
               )
             }
             disabled={zoomIndex === beatWidthLevels.length - 1}
-            className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/72 transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold text-muted transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
             Zoom +
           </button>
         </div>
       </div>
 
-      <div className="rounded-[1.45rem] border border-highlight/70 bg-background/45">
+      <div className="overflow-hidden rounded-[1.45rem] border border-highlight/70 bg-background">
         <div className="flex h-[34rem] min-h-[34rem]">
-          <div className="w-20 shrink-0 border-r border-highlight/70 bg-background/75">
-            <div className="flex h-[52px] items-center justify-center border-b border-highlight/70 px-2 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-foreground/45">
+          <div className="flex w-[min(5rem,80px)] shrink-0 flex-col border-r border-highlight/70 bg-background">
+            <div
+              className="flex shrink-0 items-center justify-center border-b border-highlight/70 px-1 text-[0.65rem] font-semibold text-muted"
+              style={{ height: headerHeight }}
+            >
               Pitch
             </div>
-            <div className="relative h-[calc(34rem-52px)] overflow-hidden">
+            <div className="relative flex-1 overflow-hidden">
               <div
                 className="absolute inset-x-0 top-0"
                 style={{
@@ -557,11 +578,9 @@ export function MelodyLaneEditor({
                     <div
                       key={pitch}
                       className={cn(
-                        "flex items-center justify-center border-b border-highlight/50 px-2 text-xs font-semibold",
-                        isBlackKey(pitch)
-                          ? "bg-slate-950/8 text-foreground/72"
-                          : "bg-background/55 text-foreground/65",
-                        pitch % 12 === 0 && "text-foreground",
+                        "flex items-center justify-center border-b border-highlight/50 px-1 text-xs font-semibold",
+                        isBlackKey(pitch) ? "bg-foreground/8" : "bg-background",
+                        pitch % 12 === 0 ? "text-foreground" : "text-muted",
                       )}
                       style={{
                         height: rowHeight,
@@ -577,24 +596,43 @@ export function MelodyLaneEditor({
 
           <div
             ref={scrollRef}
+            role="region"
+            aria-label="Melody timeline"
+            tabIndex={0}
             onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-            className="min-w-0 flex-1 overflow-auto"
+            className="@container/timeline min-w-0 flex-1 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+            style={{ scrollPaddingTop: headerHeight }}
           >
             <div style={{ width: gridWidth, minWidth: "100%" }}>
-              <div className="sticky top-0 z-20 border-b border-highlight/70 bg-background/95 px-2 py-2 backdrop-blur">
-                <div className="flex gap-2" style={{ width: gridWidth }}>
-                  {timeline.bars.map((bar) => (
+              <div
+                ref={headerRef}
+                className="sticky top-0 z-30 flex border-b border-highlight/70 bg-background"
+                style={{ height: headerHeight }}
+              >
+                {timeline.bars.map((bar) => {
+                  const chord = chordSlots[bar.index]?.chord;
+
+                  return (
                     <div
                       key={bar.index}
-                      className="rounded-full border border-highlight/70 bg-background/55 px-3 py-2 text-center text-xs font-semibold uppercase tracking-[0.18em] text-foreground/55"
-                      style={{
-                        width: bar.beatCount * beatWidth,
-                      }}
+                      className="@container/bar flex min-w-0 shrink-0 items-center border-r border-highlight/70"
+                      style={{ width: bar.beatCount * beatWidth }}
                     >
-                      Bar {bar.index + 1}
+                      <div
+                        className={cn(
+                          "sticky left-0 flex max-w-full flex-wrap gap-x-2 text-xs font-semibold whitespace-nowrap @max-[8rem]/bar:flex-col @max-[8rem]/timeline:flex-col",
+                          // A short final bar can use trailing scroll space without widening the beat grid.
+                          bar.beatCount < timeline.beatsPerBar
+                            ? "min-w-min bg-background px-1"
+                            : "px-2",
+                        )}
+                      >
+                        <span className="text-muted">Bar {bar.index + 1}</span>
+                        {chord ? <span>{chord.chordName}</span> : null}
+                      </div>
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
 
               <div
@@ -673,11 +711,7 @@ export function MelodyLaneEditor({
                           left: slot.startBeat * beatWidth,
                           width: barBeatCount * beatWidth,
                         }}
-                      >
-                        <div className="sticky left-2 top-2 z-10 inline-flex rounded-full border border-highlight/70 bg-background/85 px-2 py-1 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-foreground/60">
-                          {slot.chord.chordName}
-                        </div>
-                      </div>
+                      />
                     );
                   })}
 
@@ -716,7 +750,7 @@ export function MelodyLaneEditor({
                     return (
                       <div
                         key={`black-key-row-${pitch}`}
-                        className="absolute inset-x-0 bg-slate-950/8"
+                        className="absolute inset-x-0 bg-foreground/8"
                         style={{
                           top: index * rowHeight,
                           height: rowHeight,
@@ -737,7 +771,7 @@ export function MelodyLaneEditor({
                       <div
                         key={note.id < 0 ? "preview-note" : note.id}
                         className={cn(
-                          "absolute z-10 rounded-[0.95rem] border shadow-[0_16px_38px_-28px_rgba(15,23,42,0.7)] transition",
+                          "absolute z-10 rounded-[0.95rem] border transition",
                           gravity
                             ? gravityToneClassName[gravity.gravityClass]
                             : "border-highlight/80 bg-accent-soft text-foreground",
@@ -797,7 +831,7 @@ export function MelodyLaneEditor({
                           <span className="truncate text-sm font-semibold">
                             {midiToNoteName(frame.pitch)}
                           </span>
-                          <span className="shrink-0 text-[0.65rem] font-semibold uppercase tracking-[0.18em] opacity-75">
+                          <span className="shrink-0 text-[0.65rem] font-semibold opacity-75">
                             {formatBeatValue(note.durationBeats)}
                           </span>
                           {interactionMode === "select" && note.id >= 0 ? (
@@ -846,7 +880,7 @@ export function MelodyLaneEditor({
                   // notes and scrolls with the lane.
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-accent shadow-[0_0_8px_rgba(245,158,11,0.6)]"
+                    className="pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-accent"
                     style={{
                       left: playheadBeat * beatWidth,
                     }}
@@ -858,13 +892,13 @@ export function MelodyLaneEditor({
         </div>
       </div>
 
-      <div className="rounded-[1.35rem] border border-highlight/70 bg-background/55 p-4">
+      <div className="rounded-[1.35rem] border border-highlight/70 bg-background p-4">
         {selectedNote ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-                  Selected Note
+                <p className="text-xs font-semibold text-muted">
+                  Selected note
                 </p>
                 <p className="mt-2 text-xl font-semibold text-foreground">
                   {midiToNoteName(selectedNote.pitch)}
@@ -882,7 +916,7 @@ export function MelodyLaneEditor({
                 {selectedGravity ? (
                   <span
                     className={cn(
-                      "rounded-full px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em]",
+                      "rounded-full px-3 py-2 text-xs font-semibold",
                       gravityToneClassName[selectedGravity.gravityClass],
                     )}
                   >
@@ -892,7 +926,7 @@ export function MelodyLaneEditor({
                 <button
                   type="button"
                   onClick={() => onRemoveNote(selectedNote.id)}
-                  className="rounded-full border border-rose-500/25 bg-rose-500/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-rose-950 transition hover:brightness-95 focus:outline-none focus:ring-4 focus:ring-rose-500/20 dark:text-rose-100"
+                  className="rounded-full border border-rose-500/25 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-950 transition hover:brightness-95 focus:outline-none focus:ring-4 focus:ring-rose-500/20 dark:text-rose-100"
                 >
                   Remove
                 </button>
@@ -902,25 +936,25 @@ export function MelodyLaneEditor({
             {selectedGravity ? (
               <>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-[1rem] border border-highlight/70 bg-background/55 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-foreground/45">
-                      Gravity Score
+                  <div className="rounded-[1rem] border border-highlight/70 bg-surface p-3">
+                    <p className="text-xs font-semibold text-muted">
+                      Gravity score
                     </p>
                     <p className="mt-2 text-lg font-semibold text-foreground">
                       {selectedGravity.score}
                     </p>
                   </div>
-                  <div className="rounded-[1rem] border border-highlight/70 bg-background/55 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-foreground/45">
-                      To Chord
+                  <div className="rounded-[1rem] border border-highlight/70 bg-surface p-3">
+                    <p className="text-xs font-semibold text-muted">
+                      To chord
                     </p>
                     <p className="mt-2 text-lg font-semibold text-foreground">
                       {selectedGravity.intervalToChord}
                     </p>
                   </div>
-                  <div className="rounded-[1rem] border border-highlight/70 bg-background/55 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-foreground/45">
-                      To Tonic
+                  <div className="rounded-[1rem] border border-highlight/70 bg-surface p-3">
+                    <p className="text-xs font-semibold text-muted">
+                      To tonic
                     </p>
                     <p className="mt-2 text-lg font-semibold text-foreground">
                       {selectedGravity.intervalToTonic}
@@ -936,8 +970,8 @@ export function MelodyLaneEditor({
 
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <label className="space-y-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-                  Pitch Class
+                <span className="text-xs font-semibold text-muted">
+                  Pitch class
                 </span>
                 <select
                   value={midiToPitchClass(selectedNote.pitch)}
@@ -956,7 +990,7 @@ export function MelodyLaneEditor({
                       durationBeats: selectedNote.durationBeats,
                     });
                   }}
-                  className="w-full rounded-[1rem] border border-highlight/80 bg-background/55 px-3 py-2 text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
+                  className="w-full rounded-[1rem] border border-highlight/80 bg-surface px-3 py-2 text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
                 >
                   {pitchClassOptions.map((pitchClass) => (
                     <option key={pitchClass} value={pitchClass}>
@@ -967,7 +1001,7 @@ export function MelodyLaneEditor({
               </label>
 
               <label className="space-y-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
+                <span className="text-xs font-semibold text-muted">
                   Octave
                 </span>
                 <input
@@ -997,13 +1031,13 @@ export function MelodyLaneEditor({
                       durationBeats: selectedNote.durationBeats,
                     });
                   }}
-                  className="w-full rounded-[1rem] border border-highlight/80 bg-background/55 px-3 py-2 text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
+                  className="w-full rounded-[1rem] border border-highlight/80 bg-surface px-3 py-2 text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
                 />
               </label>
 
               <label className="space-y-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-                  Start Beat
+                <span className="text-xs font-semibold text-muted">
+                  Start beat
                 </span>
                 <input
                   type="number"
@@ -1025,12 +1059,12 @@ export function MelodyLaneEditor({
                       durationBeats: selectedNote.durationBeats,
                     });
                   }}
-                  className="w-full rounded-[1rem] border border-highlight/80 bg-background/55 px-3 py-2 text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
+                  className="w-full rounded-[1rem] border border-highlight/80 bg-surface px-3 py-2 text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
                 />
               </label>
 
               <label className="space-y-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
+                <span className="text-xs font-semibold text-muted">
                   Duration
                 </span>
                 <input
@@ -1053,17 +1087,17 @@ export function MelodyLaneEditor({
                       durationBeats: nextDuration,
                     });
                   }}
-                  className="w-full rounded-[1rem] border border-highlight/80 bg-background/55 px-3 py-2 text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
+                  className="w-full rounded-[1rem] border border-highlight/80 bg-surface px-3 py-2 text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
                 />
               </label>
             </div>
           </div>
         ) : (
-          <div className="rounded-[1.2rem] border border-dashed border-highlight bg-background/35 p-4 text-sm leading-6 text-muted">
+          <p className="text-sm leading-6 text-muted">
             {interactionMode === "draw"
-              ? "Drag to draw a note. Notes snap to quarter beats."
+              ? "Drag to draw a note."
               : "Select a note to move, resize, or remove it."}
-          </div>
+          </p>
         )}
       </div>
     </div>

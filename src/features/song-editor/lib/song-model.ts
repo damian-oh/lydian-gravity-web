@@ -84,6 +84,6 @@ export const emptySectionTheory: SectionTheoryModel = {
   pitchCollection: [],
   gravityCenter: [],
   suggestedChords: [],
-  melodyPrompt: "Add melodic context to request a next-step idea.",
-  rhythmicPrompt: "Save the section, then ask for a rhythmic next step.",
+  melodyPrompt: "",
+  rhythmicPrompt: "",
 };

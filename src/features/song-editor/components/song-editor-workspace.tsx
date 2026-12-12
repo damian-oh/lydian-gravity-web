@@ -119,55 +119,6 @@ function buildTimelineSpec(
   };
 }
 
-function TimelineBarHeader({
-  timeline,
-  columnTemplate,
-  expanded = false,
-}: Readonly<{
-  timeline: TimelineSpec;
-  columnTemplate?: string;
-  expanded?: boolean;
-}>) {
-  return (
-    <div
-      className={cn(
-        "mb-3 grid text-xs font-semibold uppercase tracking-[0.2em] text-foreground/45",
-        expanded ? "gap-0" : "gap-2",
-      )}
-      style={{
-        gridTemplateColumns:
-          columnTemplate ?? `repeat(${timeline.totalBeats}, minmax(0, 1fr))`,
-      }}
-    >
-      {timeline.bars.map((bar) =>
-        expanded ? (
-          <div
-            key={bar.index}
-            className="px-1.5"
-            style={{
-              gridColumn: `span ${bar.beatCount}`,
-            }}
-          >
-            <div className="rounded-full border border-highlight/70 bg-background/45 px-3 py-2 text-center">
-              Bar {bar.index + 1}
-            </div>
-          </div>
-        ) : (
-          <div
-            key={bar.index}
-            className="rounded-full border border-highlight/70 bg-background/45 px-3 py-2 text-center"
-            style={{
-              gridColumn: `span ${bar.beatCount}`,
-            }}
-          >
-            Bar {bar.index + 1}
-          </div>
-        ),
-      )}
-    </div>
-  );
-}
-
 function buildExpandedTimelineColumns(totalBeats: number) {
   return `repeat(${totalBeats}, minmax(${desktopBeatMinWidthRem}rem, 1fr))`;
 }
@@ -460,7 +411,7 @@ function getChordSourceBadgeClassName(parentMode: string, masterMode: string) {
     case "modalInterchange":
       return "border border-amber-500/25 bg-amber-500/10 text-amber-950 dark:text-amber-100";
     default:
-      return "border border-highlight/80 bg-surface text-foreground/65";
+      return "border border-highlight/80 bg-surface text-muted";
   }
 }
 
@@ -517,28 +468,21 @@ function ChordSlotCard({
         type="button"
         onClick={onOpenPicker}
         className={cn(
-          "flex h-full min-h-[11rem] w-full flex-col justify-between rounded-[1.3rem] border border-dashed px-4 py-4 text-left transition focus:outline-none focus:ring-4 focus:ring-accent/15",
+          "flex h-full w-full flex-col rounded-[1.3rem] border border-dashed px-4 py-4 text-left transition focus:outline-none focus:ring-4 focus:ring-accent/15",
           pickerOpen
-            ? "border-accent/35 bg-accent-soft/55"
-            : "border-highlight/80 bg-background/35 hover:border-accent/25 hover:bg-background/55",
+            ? "border-accent/35 bg-accent-soft"
+            : "border-highlight/80 bg-background hover:border-accent/25 hover:bg-highlight",
           playing && "ring-2 ring-accent/60",
           className,
         )}
         style={style}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-              Bar {slot.barIndex + 1}
-            </p>
-            <p className="mt-3 text-lg font-semibold text-foreground">
-              Add chord
-            </p>
-          </div>
-          <span className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65">
-            Slot
-          </span>
-        </div>
+        <span className="text-xs font-semibold text-muted">
+          Bar {slot.barIndex + 1}
+        </span>
+        <span className="mt-3 text-lg font-semibold text-foreground">
+          Add chord
+        </span>
       </button>
     );
   }
@@ -548,8 +492,8 @@ function ChordSlotCard({
       className={cn(
         "flex h-full flex-col rounded-[1.3rem] border px-4 py-4 transition",
         selected || pickerOpen
-          ? "border-accent/35 bg-accent-soft/75"
-          : "border-highlight/80 bg-background/45 hover:border-accent/25 hover:bg-background/70",
+          ? "border-accent/35 bg-accent-soft"
+          : "border-highlight/80 bg-background hover:border-accent/25 hover:bg-highlight",
         playing && "ring-2 ring-accent/60",
         className,
       )}
@@ -557,7 +501,7 @@ function ChordSlotCard({
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
+          <p className="text-xs font-semibold text-muted">
             Bar {slot.barIndex + 1}
           </p>
           <p className="mt-3 text-xl font-semibold text-foreground">
@@ -568,7 +512,7 @@ function ChordSlotCard({
           id={pickerButtonId}
           type="button"
           onClick={onOpenPicker}
-          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
+          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold text-muted transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
         >
           Change
         </button>
@@ -578,18 +522,18 @@ function ChordSlotCard({
         type="button"
         onClick={onSelect}
         aria-pressed={selected}
-        className="mt-4 block w-full flex-1 text-left focus:outline-none"
+        className="mt-4 block w-full flex-1 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-accent"
       >
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]",
+              "rounded-full px-3 py-1 text-xs font-semibold",
               getChordSourceBadgeClassName(slot.chord.parentMode, masterMode),
             )}
           >
             {formatChordSourceLabel(slot.chord.parentMode, masterMode)}
           </span>
-          <span className="rounded-full border border-highlight/80 bg-surface px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65">
+          <span className="rounded-full border border-highlight/80 bg-surface px-3 py-1 text-xs font-semibold text-muted">
             {formatBeatWindow(slot.chord.startBeat, slot.chord.durationBeats)}
           </span>
         </div>
@@ -603,7 +547,7 @@ function ChordSlotCard({
         <button
           type="button"
           onClick={onRemove}
-          className="rounded-full border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-rose-950 transition hover:brightness-95 focus:outline-none focus:ring-4 focus:ring-rose-500/20 dark:text-rose-100"
+          className="rounded-full border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-950 transition hover:brightness-95 focus:outline-none focus:ring-4 focus:ring-rose-500/20 dark:text-rose-100"
         >
           Remove
         </button>
@@ -631,7 +575,7 @@ function ChordPickerDesktopPopover({
 
   return (
     <div className="hidden lg:block">
-      <div className="mx-auto mb-2 w-full max-w-5xl rounded-[1.5rem] border border-highlight/70 bg-background/35 p-3">
+      <div className="mx-auto mb-2 w-full max-w-5xl rounded-[1.5rem] border border-highlight/70 bg-background p-3">
         <ChordPicker
           catalog={catalog}
           currentChord={currentChord}
@@ -702,7 +646,7 @@ function ChordPickerMobileSheet({
           onClose();
         }
       }}
-      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[1.8rem] border border-highlight/80 bg-background text-foreground shadow-[0_-24px_60px_-32px_rgba(15,23,42,0.75)] backdrop:bg-slate-950/35"
+      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[1.8rem] border border-highlight/80 bg-background text-foreground shadow-sm backdrop:bg-slate-950/35"
     >
       {pickerState ? (
         <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -1254,55 +1198,46 @@ export function SongEditorWorkspace({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-accent">
-            Sketch Editor
-          </p>
-          <div className="space-y-2">
-            <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
-              {song.title}
-            </h1>
-          </div>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="wrap-anywhere text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+          {song.title}
+        </h1>
 
-        <div className="flex max-w-xl flex-wrap justify-end gap-2">
-          <div className="flex flex-wrap justify-end gap-2">
-            {[
-              `${song.masterTonalCenter} ${formatModeLabel(song.masterMode)}`,
-              `${song.tempoBpm} BPM`,
-              song.timeSignature,
-              `${sections.length} sections`,
-            ].map((item) => (
-              <span
-                key={item}
-                className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-sm font-semibold text-foreground/72"
-              >
-                {item}
-              </span>
-            ))}
+        <div className="order-last flex w-full flex-wrap gap-2 lg:order-none lg:ml-auto lg:w-auto">
+          {[
+            `${song.masterTonalCenter} ${formatModeLabel(song.masterMode)}`,
+            `${song.tempoBpm} BPM`,
+            song.timeSignature,
+            sections.length === 1 ? "1 section" : `${sections.length} sections`,
+          ].map((item) => (
             <span
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-semibold",
-                dirty
-                  ? "border-accent/40 bg-accent-soft text-foreground"
-                  : "border-highlight/80 bg-surface text-foreground/72",
-              )}
+              key={item}
+              className="rounded-full border border-highlight/80 bg-surface px-2.5 py-1.5 text-xs sm:px-3 sm:py-2 sm:text-sm font-semibold text-muted"
             >
-              {dirty ? (
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 animate-pulse rounded-full bg-accent"
-                />
-              ) : null}
-              {dirty ? "Unsaved" : "Saved"}
+              {item}
             </span>
-          </div>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center gap-2 text-sm font-semibold",
+              dirty ? "text-foreground" : "text-muted",
+            )}
+          >
+            {dirty ? (
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 animate-pulse rounded-full bg-accent"
+              />
+            ) : null}
+            {dirty ? "Unsaved" : "Saved"}
+          </span>
           <button
             type="button"
             onClick={() => void handleSaveArrangement()}
             disabled={!dirty || isSaving}
-            className="rounded-full bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-accent px-5 py-3 text-sm font-semibold text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSaving ? "Saving..." : "Save"}
           </button>
@@ -1335,11 +1270,7 @@ export function SongEditorWorkspace({
         </section>
       )}
 
-      <PanelShell
-        title="Define the section flow"
-        description="Set the order and bar count of each section."
-        bodyClassName="space-y-4"
-      >
+      <PanelShell title="Sections" bodyClassName="space-y-4">
         <div className="-mx-1 overflow-x-auto px-1 pb-2">
           <div className="flex gap-4">
             {sections.map((section, index) => {
@@ -1357,11 +1288,11 @@ export function SongEditorWorkspace({
               return (
                 <div
                   key={section.id}
-                  className="w-[17rem] shrink-0 rounded-[1.35rem] border border-highlight/70 bg-background/50 p-4"
+                  className="w-[17rem] shrink-0 rounded-[1.35rem] border border-highlight/70 bg-background p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
+                      <p className="text-xs font-semibold text-muted">
                         Section {index + 1}
                       </p>
                       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -1375,7 +1306,7 @@ export function SongEditorWorkspace({
                       type="button"
                       onClick={() => handleRemoveSection(section.id)}
                       disabled={sections.length === 1}
-                      className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/72 transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                      className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-xs font-semibold text-muted transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Remove
                     </button>
@@ -1383,8 +1314,8 @@ export function SongEditorWorkspace({
 
                   <div className="mt-4 space-y-4">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-                        Base Section Type
+                      <p className="text-xs font-semibold text-muted">
+                        Section type
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {sectionTypes.map((option) => (
@@ -1398,7 +1329,7 @@ export function SongEditorWorkspace({
                               "rounded-full border px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                               section.sectionType === option
                                 ? "border-accent/35 bg-accent-soft text-foreground"
-                                : "border-highlight/80 bg-surface text-foreground/72 hover:border-accent/25 hover:text-foreground",
+                                : "border-highlight/80 bg-surface text-muted hover:border-accent/25 hover:text-foreground",
                             )}
                           >
                             {option}
@@ -1409,10 +1340,16 @@ export function SongEditorWorkspace({
 
                     <div>
                       <div className="flex items-center justify-between gap-3">
-                        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-                          Bars
-                        </p>
-                        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-foreground/45">
+                        <label
+                          htmlFor={`section-bars-${section.id}`}
+                          className="relative text-xs font-semibold text-muted"
+                        >
+                          Bars{" "}
+                          <span className="sr-only">
+                            for section {sectionDisplayLabel}
+                          </span>
+                        </label>
+                        <span className="text-xs font-semibold text-muted">
                           Min {minimumBarCount}
                         </span>
                       </div>
@@ -1427,11 +1364,12 @@ export function SongEditorWorkspace({
                             )
                           }
                           disabled={sectionTimeline.barCount <= minimumBarCount}
-                          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-sm font-semibold text-foreground/72 transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-sm font-semibold text-muted transition hover:border-accent/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           -
                         </button>
                         <input
+                          id={`section-bars-${section.id}`}
                           type="number"
                           min={minimumBarCount}
                           value={sectionTimeline.barCount}
@@ -1441,7 +1379,7 @@ export function SongEditorWorkspace({
                               Number(event.currentTarget.value),
                             )
                           }
-                          className="w-20 rounded-[1rem] border border-highlight/80 bg-background/55 px-3 py-2 text-center text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
+                          className="w-20 rounded-[1rem] border border-highlight/80 bg-surface px-3 py-2 text-center text-base font-semibold text-foreground outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
                         />
                         <button
                           type="button"
@@ -1451,7 +1389,7 @@ export function SongEditorWorkspace({
                               sectionTimeline.barCount + 1,
                             )
                           }
-                          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-sm font-semibold text-foreground/72 transition hover:border-accent/30 hover:text-foreground"
+                          className="rounded-full border border-highlight/80 bg-surface px-3 py-2 text-sm font-semibold text-muted transition hover:border-accent/30 hover:text-foreground"
                         >
                           +
                         </button>
@@ -1469,10 +1407,10 @@ export function SongEditorWorkspace({
                               )
                             }
                             className={cn(
-                              "rounded-full border px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition focus:outline-none focus:ring-4 focus:ring-accent/15",
+                              "rounded-full border px-3 py-2 text-xs font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                               sectionTimeline.barCount === preset
                                 ? "border-accent/35 bg-accent-soft text-foreground"
-                                : "border-highlight/80 bg-surface text-foreground/72 hover:border-accent/25 hover:text-foreground",
+                                : "border-highlight/80 bg-surface text-muted hover:border-accent/25 hover:text-foreground",
                             )}
                           >
                             {preset} bars
@@ -1487,29 +1425,21 @@ export function SongEditorWorkspace({
           </div>
         </div>
 
-        <div className="rounded-[1.35rem] border border-dashed border-highlight bg-background/35 p-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/45">
-            Add Section
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {sectionTypes.map((sectionType) => (
-              <button
-                key={sectionType}
-                type="button"
-                onClick={() => handleAddSection(sectionType)}
-                className="rounded-full border border-highlight/80 bg-surface px-4 py-2 text-sm font-semibold text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
-              >
-                Add {sectionType}
-              </button>
-            ))}
-          </div>
+        <div className="grid grid-cols-2 gap-2 min-[22rem]:grid-cols-4 sm:flex sm:flex-wrap">
+          {sectionTypes.map((sectionType) => (
+            <button
+              key={sectionType}
+              type="button"
+              onClick={() => handleAddSection(sectionType)}
+              className="rounded-full border border-highlight bg-background px-2 py-2 text-sm sm:px-4 font-semibold text-muted transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/15"
+            >
+              Add {sectionType}
+            </button>
+          ))}
         </div>
       </PanelShell>
 
-      <PanelShell
-        title="Song structure"
-        bodyClassName="space-y-5"
-      >
+      <PanelShell title="Song structure" bodyClassName="space-y-5">
         <div className="flex gap-3 overflow-x-auto pb-2">
           {sections.map((section) => {
             const sectionTimeline = buildTimelineSpec(
@@ -1524,26 +1454,23 @@ export function SongEditorWorkspace({
               <button
                 key={section.id}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => handleActivateSection(section)}
                 className={cn(
-                  "min-w-[13rem] rounded-[1.35rem] border px-4 py-4 text-left transition focus:outline-none focus:ring-4 focus:ring-accent/15",
+                  "flex min-w-[13rem] items-center justify-between gap-3 rounded-[1.35rem] border px-4 py-4 text-left transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                   isActive
-                    ? "border-accent/35 bg-accent-soft/75"
-                    : "border-highlight/80 bg-background/45 hover:border-accent/25 hover:bg-background/70",
+                    ? "border-accent/35 bg-accent-soft"
+                    : "border-highlight/80 bg-background hover:border-accent/25 hover:bg-highlight",
                 )}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-foreground/65">
-                    {section.sectionType}
-                  </span>
-                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-foreground/45">
-                    {sectionTimeline.barCount} bars
-                  </span>
-                </div>
-
-                <p className="mt-4 text-lg font-semibold text-foreground">
+                <span className="text-lg font-semibold text-foreground">
                   {sectionDisplayLabel}
-                </p>
+                </span>
+                <span className="text-xs font-semibold text-muted">
+                  {sectionTimeline.barCount === 1
+                    ? "1 bar"
+                    : `${sectionTimeline.barCount} bars`}
+                </span>
               </button>
             );
           })}
@@ -1564,7 +1491,7 @@ export function SongEditorWorkspace({
             actions={transportActions}
           />
 
-          <div className="flex gap-2 lg:hidden">
+          <div className="flex flex-wrap gap-2 lg:hidden">
             {[
               { key: "progression", label: "Progression" },
               { key: "melody", label: "Melody" },
@@ -1572,6 +1499,7 @@ export function SongEditorWorkspace({
               <button
                 key={option.key}
                 type="button"
+                aria-pressed={mobileView === option.key}
                 onClick={() =>
                   setMobileView(option.key as "progression" | "melody")
                 }
@@ -1579,7 +1507,7 @@ export function SongEditorWorkspace({
                   "rounded-full border px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-accent/15",
                   mobileView === option.key
                     ? "border-accent/35 bg-accent-soft text-foreground"
-                    : "border-highlight/80 bg-surface text-foreground/72",
+                    : "border-highlight/80 bg-surface text-muted",
                 )}
               >
                 {option.label}
@@ -1603,57 +1531,44 @@ export function SongEditorWorkspace({
               onSelect={handleSelectChordCatalogItem}
             />
 
-            <div className="space-y-4 lg:hidden">
-              <TimelineBarHeader timeline={activeTimeline} />
-
-              <div className="grid gap-3 md:grid-cols-2">
-                {activeChordSlots.map((slot) => (
-                  <ChordSlotCard
-                    key={slot.barIndex}
-                    slot={slot}
-                    pickerButtonId={`mobile-chord-${slot.barIndex}`}
-                    masterMode={song.masterMode}
-                    selected={slot.chord?.id === selectedChord?.id}
-                    playing={
-                      playheadActive && slot.barIndex === playheadBarIndex
+            <div className="grid gap-3 md:grid-cols-2 lg:hidden">
+              {activeChordSlots.map((slot) => (
+                <ChordSlotCard
+                  key={slot.barIndex}
+                  slot={slot}
+                  pickerButtonId={`mobile-chord-${slot.barIndex}`}
+                  masterMode={song.masterMode}
+                  selected={slot.chord?.id === selectedChord?.id}
+                  playing={
+                    playheadActive && slot.barIndex === playheadBarIndex
+                  }
+                  pickerOpen={
+                    pickerState?.sectionId === activeSection.id &&
+                    pickerState.barIndex === slot.barIndex
+                  }
+                  onSelect={() => {
+                    if (slot.chord) {
+                      setSelectedChordId(slot.chord.id);
                     }
-                    pickerOpen={
-                      pickerState?.sectionId === activeSection.id &&
-                      pickerState.barIndex === slot.barIndex
+                  }}
+                  onOpenPicker={() => handleOpenChordPicker(slot)}
+                  onRemove={() => {
+                    if (slot.chord) {
+                      handleRemoveChord(slot.chord.id);
                     }
-                    onSelect={() => {
-                      if (slot.chord) {
-                        setSelectedChordId(slot.chord.id);
-                      }
-                    }}
-                    onOpenPicker={() => handleOpenChordPicker(slot)}
-                    onRemove={() => {
-                      if (slot.chord) {
-                        handleRemoveChord(slot.chord.id);
-                      }
-                    }}
-                  />
-                ))}
-              </div>
+                  }}
+                />
+              ))}
             </div>
 
             <div className="hidden lg:block">
               <div className="-mx-1 overflow-x-auto px-1 pb-2">
-                <div
-                  className="space-y-4"
-                  style={{ minWidth: desktopTimelineMinWidth }}
-                >
-                  <TimelineBarHeader
-                    timeline={activeTimeline}
-                    columnTemplate={desktopTimelineColumns}
-                    expanded
-                  />
-
-                  <div className="relative overflow-hidden rounded-[1.4rem] border border-highlight/70 bg-background/45">
+                <div style={{ minWidth: desktopTimelineMinWidth }}>
+                  <div className="relative overflow-hidden rounded-[1.4rem] border border-highlight/70 bg-background">
                     {playheadActive ? (
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-accent shadow-[0_0_8px_rgba(245,158,11,0.6)]"
+                        className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-accent"
                         style={{
                           left: `${(transportState.currentBeat / activeTimeline.totalBeats) * 100}%`,
                         }}
@@ -1739,12 +1654,12 @@ export function SongEditorWorkspace({
           </PanelShell>
 
           <PanelShell
-            title="Melodic note sketch"
+            title="Melody"
             className={cn(
               mobileView === "melody" ? "block" : "hidden",
               "lg:block",
             )}
-            bodyClassName="space-y-5"
+            bodyClassName="space-y-5 max-sm:px-[min(1.25rem,20px)]"
           >
             <MelodyLaneEditor
               sectionId={activeSection.id}
@@ -1762,7 +1677,7 @@ export function SongEditorWorkspace({
           </PanelShell>
         </div>
 
-        <aside className="space-y-6 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto">
+        <aside className="min-w-0 space-y-6 wrap-anywhere 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto">
           <TheoryPanel
             key={activeSection.id}
             song={song}

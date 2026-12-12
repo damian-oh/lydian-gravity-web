@@ -141,12 +141,10 @@ function EditorForSong({
 
   if (status === "loading") {
     return (
-      <PanelShell
-        title="Opening editor"
-        description="Loading your sketch…"
-        bodyClassName="text-sm font-semibold text-muted"
-      >
-        Loading...
+      <PanelShell>
+        <p role="status" className="text-sm font-semibold text-muted">
+          Opening sketch…
+        </p>
       </PanelShell>
     );
   }
@@ -155,15 +153,15 @@ function EditorForSong({
     return (
       <PanelShell
         title="Unable to open this sketch"
-        description={error ?? "Head back to the library and try again."}
+        description={error ?? "Return to the library and try again."}
         bodyClassName="space-y-4"
       >
         <Link
           href="/library"
           scroll={false}
-          className="inline-flex rounded-full border border-highlight/80 bg-surface px-5 py-3 text-sm font-semibold text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
+          className="inline-flex rounded-full border border-highlight/80 bg-surface px-5 py-3 text-sm font-semibold text-muted transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
         >
-          Back to Library
+          Back to library
         </Link>
       </PanelShell>
     );
@@ -173,7 +171,7 @@ function EditorForSong({
     return (
       <PanelShell
         title={song.title}
-        description="This sketch changed after your local edits. Choose the arrangement to open."
+        description="The saved sketch changed after your local edits. Choose which version to open."
         bodyClassName="flex flex-wrap gap-3"
       >
         <button

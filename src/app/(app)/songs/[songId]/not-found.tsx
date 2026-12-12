@@ -14,14 +14,14 @@ export default function SongNotFound() {
           <Link
             href="/songs/new"
             scroll={false}
-            className="rounded-full border border-highlight/80 bg-surface px-5 py-3 text-sm font-semibold text-foreground/72 transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
+            className="rounded-full border border-highlight bg-surface px-5 py-3 text-sm font-semibold text-muted transition hover:border-accent/30 hover:text-foreground focus:outline-none focus:ring-4 focus:ring-accent/20"
           >
-            Create Sketch
+            Create sketch
           </Link>
           <Link
             href="/library"
             scroll={false}
-            className="rounded-full bg-accent px-5 py-3 text-sm font-semibold uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
+            className="rounded-full bg-accent px-5 py-3 text-sm font-semibold text-slate-950 transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-accent/25"
           >
             Library
           </Link>
